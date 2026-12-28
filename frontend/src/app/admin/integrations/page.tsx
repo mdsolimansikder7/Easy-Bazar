@@ -127,9 +127,10 @@ export default function IntegrationsPage() {
   return (
     <div className="space-y-4">
       {/* Status Summary Row */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
         {[
-          { name: "SSLCommerz", ok: !!data.payments?.sslEnabled },
+          { name: "SSLCommerz", ok: !!(data.payments?.sslEnabled || data.payments?.sslcommerzEnabled) },
+          { name: "aamarPay", ok: !!data.payments?.aamarpayEnabled },
           { name: "AI Support", ok: !!data.aiAssistant?.enabled },
           { name: "Steadfast Courier", ok: !!data.couriers?.activeCourier },
           { name: "ImgBB Images", ok: !!data.imgbb?.apiKey },
@@ -516,6 +517,71 @@ export default function IntegrationsPage() {
                       checked={!!section.sandbox}
                       onCheckedChange={(v) => setField("sandbox", v)}
                     />
+                  </div>
+
+                  {/* aamarPay Payment Gateway */}
+                  <div className="sm:col-span-2 pt-5 mt-3 border-t border-slate-200/80 space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <div className="text-sm font-bold text-slate-900">
+                          aamarPay Payment Gateway
+                        </div>
+                        <p className="text-[11px] text-slate-500">
+                          Accept bKash, Nagad, Rocket, Upay, Visa &amp; MasterCard via aamarPay.
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2.5">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            setField("aamarpayEnabled", true);
+                            setField("aamarpayStoreId", "aamarpaytest");
+                            setField("aamarpaySignatureKey", "dbb74894e82415a2f7ff0ec3a97e4183");
+                            setField("aamarpaySandbox", true);
+                            toast.info("Filled aamarPay Sandbox test credentials — click Save!");
+                          }}
+                        >
+                          Use Sandbox Test Keys
+                        </Button>
+                        <Switch
+                          checked={!!section.aamarpayEnabled}
+                          onCheckedChange={(v) => setField("aamarpayEnabled", v)}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                      <div className="space-y-1">
+                        <Label>aamarPay Store ID</Label>
+                        <Input
+                          value={section.aamarpayStoreId || ""}
+                          onChange={(e) => setField("aamarpayStoreId", e.target.value)}
+                          placeholder="aamarpaytest"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label>aamarPay Signature Key</Label>
+                        <Input
+                          type="password"
+                          value={section.aamarpaySignatureKey || ""}
+                          onChange={(e) => setField("aamarpaySignatureKey", e.target.value)}
+                          placeholder="dbb74894e82415a2f7ff0ec3a97e4183"
+                        />
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <Label>aamarPay Sandbox Mode</Label>
+                        <Switch
+                          checked={
+                            section.aamarpaySandbox !== undefined
+                              ? !!section.aamarpaySandbox
+                              : true
+                          }
+                          onCheckedChange={(v) => setField("aamarpaySandbox", v)}
+                        />
+                      </div>
+                    </div>
                   </div>
                 </>
               )}

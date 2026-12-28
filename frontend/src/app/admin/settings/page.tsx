@@ -75,6 +75,7 @@ export default function SettingsPage() {
   const toggleSslCommerz = async (enabled: boolean) => {
     const nextPayments = {
       ...(integrations?.payments || {}),
+      sslEnabled: enabled,
       sslcommerzEnabled: enabled,
     };
     setIntegrations((prev: any) => ({ ...(prev || {}), payments: nextPayments }));
@@ -83,6 +84,19 @@ export default function SettingsPage() {
       body: JSON.stringify(nextPayments),
     });
     toast.success(enabled ? "SSLCommerz enabled" : "SSLCommerz disabled");
+  };
+
+  const toggleAamarPay = async (enabled: boolean) => {
+    const nextPayments = {
+      ...(integrations?.payments || {}),
+      aamarpayEnabled: enabled,
+    };
+    setIntegrations((prev: any) => ({ ...(prev || {}), payments: nextPayments }));
+    await apiFetch("/api/system/integrations/payments", {
+      method: "PUT",
+      body: JSON.stringify(nextPayments),
+    });
+    toast.success(enabled ? "aamarPay enabled" : "aamarPay disabled");
   };
 
   if (!settings) return <div className="text-sm text-slate-500 py-8">Loading settings...</div>;
@@ -746,9 +760,10 @@ export default function SettingsPage() {
                     <span className="text-xs font-semibold text-slate-900">
                       SSLCommerz Online Payment (bKash, Nagad, Cards)
                     </span>
-                    {integrations?.payments?.sslcommerzEnabled && integrations?.payments?.storeId ? (
+                    {(integrations?.payments?.sslEnabled || integrations?.payments?.sslcommerzEnabled) &&
+                    integrations?.payments?.storeId ? (
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                        Active {integrations?.payments?.sandboxMode ? "• Sandbox" : "• Live"}
+                        Active {integrations?.payments?.sandbox ?? integrations?.payments?.sandboxMode ? "• Sandbox" : "• Live"}
                       </span>
                     ) : (
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-500 border border-slate-200">
@@ -770,8 +785,44 @@ export default function SettingsPage() {
                     Configure →
                   </a>
                   <Switch
-                    checked={!!integrations?.payments?.sslcommerzEnabled}
+                    checked={!!(integrations?.payments?.sslEnabled || integrations?.payments?.sslcommerzEnabled)}
                     onCheckedChange={toggleSslCommerz}
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl border border-slate-200/80 bg-slate-50/40">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-semibold text-slate-900">
+                      aamarPay Online Payment (bKash, Nagad, Rocket, Cards)
+                    </span>
+                    {integrations?.payments?.aamarpayEnabled && integrations?.payments?.aamarpayStoreId ? (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        Active {integrations?.payments?.aamarpaySandbox !== false ? "• Sandbox" : "• Live"}
+                      </span>
+                    ) : (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-500 border border-slate-200">
+                        {integrations?.payments?.aamarpayStoreId ? "Disabled" : "Not configured"}
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-[11px] text-slate-500">
+                    {integrations?.payments?.aamarpayStoreId
+                      ? `Store ID: ${integrations.payments.aamarpayStoreId} • Synced with System → Integrations`
+                      : "Add your Store ID & Signature Key under System → Integrations → Payments."}
+                  </div>
+                </div>
+                <div className="flex items-center gap-3">
+                  <a
+                    href="/admin/integrations"
+                    className="text-[11px] font-semibold text-indigo-600 hover:underline"
+                  >
+                    Configure →
+                  </a>
+                  <Switch
+                    checked={!!integrations?.payments?.aamarpayEnabled}
+                    onCheckedChange={toggleAamarPay}
                   />
                 </div>
               </div>

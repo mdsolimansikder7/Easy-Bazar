@@ -31,8 +31,10 @@ export default function CheckoutPage() {
       setBootstrap(b);
       const codOn = b?.settings?.payments?.codEnabled !== false;
       const sslOn = !!b?.settings?.payments?.sslcommerzEnabled;
-      if (!codOn && sslOn) {
-        setPaymentMethod("SSLCommerz Online Payment");
+      const aamarOn = !!b?.settings?.payments?.aamarpayEnabled;
+      if (!codOn) {
+        if (sslOn) setPaymentMethod("SSLCommerz Online Payment");
+        else if (aamarOn) setPaymentMethod("aamarPay Online Payment");
       }
     });
 
@@ -111,6 +113,21 @@ export default function CheckoutPage() {
 
       if (paymentMethod === "SSLCommerz Online Payment") {
         const gw = await apiFetch<{ gatewayUrl: string }>("/api/store/payments/sslcommerz/init", {
+          method: "POST",
+          body: JSON.stringify({
+            orderNumber: res.order.orderNumber,
+            frontendOrigin: window.location.origin,
+          }),
+        });
+        if (gw?.gatewayUrl) {
+          clearCart();
+          window.location.href = gw.gatewayUrl;
+          return;
+        }
+      }
+
+      if (paymentMethod === "aamarPay Online Payment") {
+        const gw = await apiFetch<{ gatewayUrl: string }>("/api/store/payments/aamarpay/init", {
           method: "POST",
           body: JSON.stringify({
             orderNumber: res.order.orderNumber,
@@ -337,6 +354,33 @@ export default function CheckoutPage() {
                   </div>
                   <div className="text-[11px] text-slate-600 mt-0.5">
                     Pay securely via bKash, Nagad, Rocket, Visa, or MasterCard.
+                  </div>
+                </button>
+              )}
+
+              {bootstrap?.settings?.payments?.aamarpayEnabled && (
+                <button
+                  type="button"
+                  onClick={() => setPaymentMethod("aamarPay Online Payment")}
+                  className={cn(
+                    "p-4 rounded-xl border text-left transition-all cursor-pointer",
+                    paymentMethod === "aamarPay Online Payment"
+                      ? "border-indigo-500 bg-indigo-50/60 ring-1 ring-indigo-500/20"
+                      : "border-slate-200 bg-white hover:bg-slate-50"
+                  )}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-slate-900">
+                      aamarPay Online Payment
+                    </span>
+                    {bootstrap?.settings?.payments?.aamarpaySandbox && (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                        Sandbox
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-[11px] text-slate-600 mt-0.5">
+                    Pay instantly via bKash, Nagad, Rocket, Upay, Visa, or MasterCard.
                   </div>
                 </button>
               )}

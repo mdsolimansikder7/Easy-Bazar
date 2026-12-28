@@ -85,9 +85,20 @@ router.get("/bootstrap", async (req, res) => {
         payments: {
           ...(settings?.payments || { codEnabled: true }),
           sslcommerzEnabled: !!(
-            integrations?.payments?.sslcommerzEnabled && integrations?.payments?.storeId
+            (integrations?.payments?.sslEnabled || integrations?.payments?.sslcommerzEnabled) &&
+            integrations?.payments?.storeId
           ),
-          sslcommerzSandbox: !!integrations?.payments?.sandboxMode,
+          sslcommerzSandbox:
+            integrations?.payments?.sandbox !== undefined
+              ? !!integrations?.payments?.sandbox
+              : !!integrations?.payments?.sandboxMode,
+          aamarpayEnabled: !!(
+            integrations?.payments?.aamarpayEnabled && integrations?.payments?.aamarpayStoreId
+          ),
+          aamarpaySandbox:
+            integrations?.payments?.aamarpaySandbox !== undefined
+              ? !!integrations?.payments?.aamarpaySandbox
+              : true,
         },
         checkout: settings?.checkout || {},
         footer: settings?.footer || {},
@@ -542,7 +553,8 @@ router.post("/payments/sslcommerz/init", async (req, res) => {
 
     const integrations = await IntegrationSettings.findOne({ key: "singleton" }).lean();
     const payCfg = integrations?.payments || {};
-    if (!payCfg.sslcommerzEnabled || !payCfg.storeId || !payCfg.storePassword) {
+    const sslActive = !!(payCfg.sslEnabled || payCfg.sslcommerzEnabled);
+    if (!sslActive || !payCfg.storeId || !payCfg.storePassword) {
       return res.status(400).json({ error: "SSLCommerz is not enabled or configured." });
     }
 
@@ -557,7 +569,9 @@ router.post("/payments/sslcommerz/init", async (req, res) => {
       .trim()
       .replace(/\/$/, "");
 
-    const endpoint = payCfg.sandboxMode
+    const isSandbox =
+      payCfg.sandbox !== undefined ? !!payCfg.sandbox : !!payCfg.sandboxMode;
+    const endpoint = isSandbox
       ? "https://sandbox.sslcommerz.com/gwprocess/v4/api.php"
       : "https://securepay.sslcommerz.com/gwprocess/v4/api.php";
 
@@ -665,6 +679,146 @@ router.all("/payments/sslcommerz/cancel/:orderNumber", async (req, res) => {
   return res.redirect(
     302,
     `${String(redirectBase).replace(/\/$/, "")}/checkout?payment=cancelled&orderNo=${encodeURIComponent(
+      orderNumber
+    )}`
+  );
+});
+
+// ==================== AAMARPAY PAYMENT GATEWAY ====================
+router.post("/payments/aamarpay/init", async (req, res) => {
+  try {
+    const { orderNumber, frontendOrigin } = req.body;
+    const order = await Order.findOne({ orderNumber }).lean();
+    if (!order) return res.status(404).json({ error: "Order not found" });
+
+    const integrations = await IntegrationSettings.findOne({ key: "singleton" }).lean();
+    const payCfg = integrations?.payments || {};
+    if (!payCfg.aamarpayEnabled || !payCfg.aamarpayStoreId || !payCfg.aamarpaySignatureKey) {
+      return res.status(400).json({ error: "aamarPay is not enabled or configured." });
+    }
+
+    const backendBase =
+      process.env.BETTER_AUTH_URL ||
+      (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:5000");
+    const cleanBackend = backendBase.replace(/\/$/, "");
+    const cleanFrontend = (
+      frontendOrigin ||
+      (process.env.FRONTEND_URL || "http://localhost:3000").split(",")[0]
+    )
+      .trim()
+      .replace(/\/$/, "");
+
+    const isSandbox =
+      payCfg.aamarpaySandbox !== undefined ? !!payCfg.aamarpaySandbox : true;
+    const endpoint = isSandbox
+      ? "https://sandbox.aamarpay.com/jsonpost.php"
+      : "https://secure.aamarpay.com/jsonpost.php";
+
+    const payload = {
+      store_id: payCfg.aamarpayStoreId.trim(),
+      signature_key: payCfg.aamarpaySignatureKey.trim(),
+      tran_id: `${order.orderNumber}-${Date.now().toString().slice(-4)}`,
+      amount: String(order.total || 0),
+      currency: "BDT",
+      desc:
+        (order.items || [])
+          .map((i) => i.name)
+          .join(", ")
+          .slice(0, 180) || "Easy Bazar Order",
+      cus_name: order.customerName || "Customer",
+      cus_email: "customer@easybazar.com",
+      cus_add1: order.deliveryAddress || "Dhaka",
+      cus_add2: order.deliveryZone || "Dhaka",
+      cus_city: order.deliveryZone === "Inside Dhaka City" ? "Dhaka" : "Bangladesh",
+      cus_state: "Dhaka",
+      cus_postcode: "1205",
+      cus_country: "Bangladesh",
+      cus_phone: order.customerPhone || "01700000000",
+      success_url: `${cleanBackend}/api/store/payments/aamarpay/success/${encodeURIComponent(
+        order.orderNumber
+      )}?redirect=${encodeURIComponent(cleanFrontend)}`,
+      fail_url: `${cleanBackend}/api/store/payments/aamarpay/fail/${encodeURIComponent(
+        order.orderNumber
+      )}?redirect=${encodeURIComponent(cleanFrontend)}`,
+      cancel_url: `${cleanBackend}/api/store/payments/aamarpay/cancel/${encodeURIComponent(
+        order.orderNumber
+      )}?redirect=${encodeURIComponent(cleanFrontend)}`,
+      type: "json",
+    };
+
+    const gwRes = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const gwData = await gwRes.json();
+
+    if (gwData?.result !== "true" || !gwData?.payment_url) {
+      const reason =
+        typeof gwData === "object"
+          ? Object.values(gwData).filter(Boolean).join(" • ")
+          : "aamarPay gateway session failed.";
+      return res.status(502).json({
+        error: reason || "aamarPay gateway session failed.",
+      });
+    }
+
+    return res.json({ gatewayUrl: gwData.payment_url });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+router.all("/payments/aamarpay/success/:orderNumber", async (req, res) => {
+  const { orderNumber } = req.params;
+  const redirectBase =
+    req.query.redirect ||
+    (process.env.FRONTEND_URL || "http://localhost:3000").split(",")[0].trim();
+
+  const order = await Order.findOne({ orderNumber });
+  if (order) {
+    order.paymentStatus = "Paid";
+    order.paidAmount = order.total;
+    order.due = 0;
+    if (order.status === "Pending") order.status = "Confirmed";
+    order.statusHistory.push({
+      status: order.status,
+      note: `aamarPay online payment received (৳${order.total})`,
+      changedBy: "aamarPay",
+      at: new Date(),
+    });
+    await order.save();
+  }
+
+  return res.redirect(
+    302,
+    `${String(redirectBase).replace(/\/$/, "")}/checkout?payment=success&gateway=aamarpay&orderNo=${encodeURIComponent(
+      orderNumber
+    )}`
+  );
+});
+
+router.all("/payments/aamarpay/fail/:orderNumber", async (req, res) => {
+  const { orderNumber } = req.params;
+  const redirectBase =
+    req.query.redirect ||
+    (process.env.FRONTEND_URL || "http://localhost:3000").split(",")[0].trim();
+  return res.redirect(
+    302,
+    `${String(redirectBase).replace(/\/$/, "")}/checkout?payment=failed&gateway=aamarpay&orderNo=${encodeURIComponent(
+      orderNumber
+    )}`
+  );
+});
+
+router.all("/payments/aamarpay/cancel/:orderNumber", async (req, res) => {
+  const { orderNumber } = req.params;
+  const redirectBase =
+    req.query.redirect ||
+    (process.env.FRONTEND_URL || "http://localhost:3000").split(",")[0].trim();
+  return res.redirect(
+    302,
+    `${String(redirectBase).replace(/\/$/, "")}/checkout?payment=cancelled&gateway=aamarpay&orderNo=${encodeURIComponent(
       orderNumber
     )}`
   );

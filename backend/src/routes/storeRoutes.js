@@ -24,9 +24,23 @@ import { logAudit } from "../utils/helpers.js";
 
 const router = express.Router();
 
+// Short-lived in-memory cache for public storefront bootstrap (reduces 16 DB queries to 0 on warm hits)
+let bootstrapCache = { data: null, expiresAt: 0 };
+const BOOTSTRAP_TTL_MS = 30 * 1000;
+
+export function invalidateStoreBootstrapCache() {
+  bootstrapCache = { data: null, expiresAt: 0 };
+}
+
 // GET /api/store/bootstrap — Everything needed to render header, homepage, footer, popups
 router.get("/bootstrap", async (req, res) => {
   try {
+    res.setHeader("Cache-Control", "public, s-maxage=30, stale-while-revalidate=120");
+    const now = Date.now();
+    if (bootstrapCache.data && now < bootstrapCache.expiresAt) {
+      return res.json(bootstrapCache.data);
+    }
+
     const [
       categories,
       brands,
@@ -63,7 +77,7 @@ router.get("/bootstrap", async (req, res) => {
       IntegrationSettings.findOne({ key: "singleton" }).lean(),
     ]);
 
-    return res.json({
+    const payload = {
       categories,
       brands,
       products,
@@ -123,7 +137,10 @@ router.get("/bootstrap", async (req, res) => {
           ).trim(),
         },
       },
-    });
+    };
+
+    bootstrapCache = { data: payload, expiresAt: now + BOOTSTRAP_TTL_MS };
+    return res.json(payload);
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }

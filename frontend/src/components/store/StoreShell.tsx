@@ -25,6 +25,7 @@ import {
   X,
 } from "lucide-react";
 import { apiFetch, formatBDT } from "@/lib/api";
+import { getCachedBootstrapSync, getStoreBootstrap } from "@/lib/storeCache";
 import { useCart } from "@/context/CartContext";
 import { Button, Input } from "@/components/kit";
 import { cn } from "@/lib/utils";
@@ -50,7 +51,7 @@ export function StoreShell({
     subtotal,
   } = useCart();
 
-  const [store, setStore] = useState<any>(bootstrapData || null);
+  const [store, setStore] = useState<any>(() => bootstrapData || getCachedBootstrapSync());
   const [searchQuery, setSearchQuery] = useState("");
   const [mobileDrawer, setMobileDrawer] = useState(false);
   const [customer, setCustomer] = useState<{
@@ -133,7 +134,7 @@ export function StoreShell({
       setStore(bootstrapData);
       return;
     }
-    apiFetch("/api/store/bootstrap")
+    getStoreBootstrap()
       .then(setStore)
       .catch(() => {});
   }, [bootstrapData]);

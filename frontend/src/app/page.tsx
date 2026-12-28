@@ -13,7 +13,8 @@ import {
   Star,
   Truck,
 } from "lucide-react";
-import { apiFetch, formatBDT } from "@/lib/api";
+import { formatBDT } from "@/lib/api";
+import { getCachedBootstrapSync, getStoreBootstrap } from "@/lib/storeCache";
 import { StoreShell } from "@/components/store/StoreShell";
 import { ProductCard } from "@/components/store/ProductCard";
 import { useCart } from "@/context/CartContext";
@@ -38,12 +39,12 @@ function getCategoryImage(cat: any): string {
 }
 
 export default function StorefrontHomePage() {
-  const [data, setData] = useState<any>(null);
+  const [data, setData] = useState<any>(() => getCachedBootstrapSync());
   const [slideIdx, setSlideIdx] = useState(0);
   const { addItem } = useCart();
 
   useEffect(() => {
-    apiFetch("/api/store/bootstrap").then(setData);
+    getStoreBootstrap().then(setData).catch(() => {});
   }, []);
 
   const heroSlides = (data?.slides || []).filter((s: any) => s.type === "hero");
@@ -540,9 +541,26 @@ export default function StorefrontHomePage() {
   return (
     <StoreShell bootstrapData={data}>
       <div className="max-w-[1320px] mx-auto px-3 sm:px-4 pt-3.5 sm:pt-5 space-y-7 sm:space-y-12">
-        {sections.length > 0
-          ? sections.map((sec) => renderSection(sec))
-          : null}
+        {sections.length > 0 ? (
+          sections.map((sec) => renderSection(sec))
+        ) : (
+          <div className="space-y-6 animate-pulse">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+              <div className="lg:col-span-8 h-[210px] sm:h-[340px] rounded-2xl bg-slate-200/80" />
+              <div className="hidden lg:block lg:col-span-4 h-[340px] rounded-2xl bg-slate-200/70" />
+            </div>
+            <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-7 gap-3">
+              {Array.from({ length: 7 }).map((_, i) => (
+                <div key={i} className="aspect-square rounded-2xl bg-slate-200/70" />
+              ))}
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <div key={i} className="h-64 rounded-2xl bg-slate-200/70" />
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </StoreShell>
   );

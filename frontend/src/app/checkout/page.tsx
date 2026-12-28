@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { CheckCircle2, Minus, Package, Plus, ShoppingBag, Trash2, Truck } from "lucide-react";
 import { apiFetch, formatBDT } from "@/lib/api";
+import { getCachedBootstrapSync, getStoreBootstrap } from "@/lib/storeCache";
 import { StoreShell } from "@/components/store/StoreShell";
 import { useCart } from "@/context/CartContext";
 import { Button, Checkbox, Input, Label, Textarea } from "@/components/kit";
@@ -12,7 +13,7 @@ import { cn } from "@/lib/utils";
 
 export default function CheckoutPage() {
   const { items, subtotal, updateQty, removeItem, clearCart } = useCart();
-  const [bootstrap, setBootstrap] = useState<any>(null);
+  const [bootstrap, setBootstrap] = useState<any>(() => getCachedBootstrapSync());
 
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
@@ -27,7 +28,7 @@ export default function CheckoutPage() {
   const [placedOrder, setPlacedOrder] = useState<any>(null);
 
   useEffect(() => {
-    apiFetch("/api/store/bootstrap").then((b) => {
+    getStoreBootstrap().then((b) => {
       setBootstrap(b);
       const codOn = b?.settings?.payments?.codEnabled !== false;
       const sslOn = !!b?.settings?.payments?.sslcommerzEnabled;
@@ -36,7 +37,7 @@ export default function CheckoutPage() {
         if (sslOn) setPaymentMethod("SSLCommerz Online Payment");
         else if (aamarOn) setPaymentMethod("aamarPay Online Payment");
       }
-    });
+    }).catch(() => {});
 
     if (typeof window !== "undefined") {
       const sp = new URLSearchParams(window.location.search);

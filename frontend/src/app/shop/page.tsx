@@ -4,6 +4,7 @@ import React, { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { ChevronRight, Filter, LayoutGrid, List } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { getCachedBootstrapSync, getStoreBootstrap } from "@/lib/storeCache";
 import { StoreShell } from "@/components/store/StoreShell";
 import { ProductCard } from "@/components/store/ProductCard";
 import { Checkbox, Button } from "@/components/kit";
@@ -16,8 +17,8 @@ function ShopContent() {
   const initialBrand = searchParams.get("brand") || "";
   const initialOffer = searchParams.get("offer") === "true";
 
-  const [bootstrap, setBootstrap] = useState<any>(null);
-  const [products, setProducts] = useState<any[]>([]);
+  const [bootstrap, setBootstrap] = useState<any>(() => getCachedBootstrapSync());
+  const [products, setProducts] = useState<any[]>(() => getCachedBootstrapSync()?.products || []);
   const [q, setQ] = useState(initialQ);
   const [category, setCategory] = useState(initialCat);
   const [brand, setBrand] = useState(initialBrand);
@@ -36,7 +37,7 @@ function ShopContent() {
   }, [searchParams]);
 
   useEffect(() => {
-    apiFetch("/api/store/bootstrap").then(setBootstrap);
+    getStoreBootstrap().then(setBootstrap).catch(() => {});
   }, []);
 
   useEffect(() => {

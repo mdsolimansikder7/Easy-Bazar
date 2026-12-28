@@ -1,89 +1,14 @@
-import "dotenv/config";
-import express from "express";
-import cors from "cors";
-import helmet from "helmet";
-import morgan from "morgan";
-import cookieParser from "cookie-parser";
-import path from "path";
-import { toNodeHandler } from "better-auth/node";
-import { connectDatabase, getDbInfo } from "./config/db.js";
-import { initBetterAuth } from "./config/auth.js";
-import { seedDatabaseIfEmpty } from "./seed.js";
+import { getApp } from "./app.js";
 
-import authRoutes from "./routes/authRoutes.js";
-import overviewRoutes from "./routes/overviewRoutes.js";
-import salesRoutes from "./routes/salesRoutes.js";
-import catalogRoutes from "./routes/catalogRoutes.js";
-import contentRoutes from "./routes/contentRoutes.js";
-import systemRoutes from "./routes/systemRoutes.js";
-import storeRoutes from "./routes/storeRoutes.js";
+const PORT = process.env.PORT || 5000;
 
-async function startServer() {
-  const { db } = await connectDatabase();
-  const auth = initBetterAuth(db);
-  await seedDatabaseIfEmpty();
-
-  const app = express();
-  const PORT = process.env.PORT || 5000;
-  const FRONTEND_URL = process.env.FRONTEND_URL || "http://localhost:3000";
-
-  app.use(
-    cors({
-      origin: [FRONTEND_URL, "http://localhost:3000", "http://127.0.0.1:3000"],
-      credentials: true,
-      methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-      allowedHeaders: ["Content-Type", "Authorization"],
-    })
-  );
-
-  app.use(
-    helmet({
-      crossOriginResourcePolicy: { policy: "cross-origin" },
-    })
-  );
-  app.use(morgan("dev"));
-  app.use(cookieParser());
-
-  // Mount Better Auth handler BEFORE express.json()
-  app.all("/api/auth/*splat", toNodeHandler(auth));
-
-  app.use(express.json({ limit: "10mb" }));
-  app.use(express.urlencoded({ extended: true }));
-  app.use("/uploads", express.static(path.resolve("uploads")));
-
-  // Health check
-  app.get("/api/health", (req, res) => {
-    res.json({
-      status: "ok",
-      app: "Easy Bazar Admin API",
-      auth: "Better Auth + JWT",
-      db: getDbInfo(),
-      timestamp: new Date().toISOString(),
+getApp()
+  .then((app) => {
+    app.listen(PORT, () => {
+      console.log(`[Server] Easy Bazar Backend running on http://localhost:${PORT}`);
     });
+  })
+  .catch((err) => {
+    console.error("[Startup Error]", err);
+    process.exit(1);
   });
-
-  // Public Storefront API routes
-  app.use("/api/store", storeRoutes);
-
-  // Admin API routes
-  app.use("/api/admin-auth", authRoutes);
-  app.use("/api/overview", overviewRoutes);
-  app.use("/api/sales", salesRoutes);
-  app.use("/api/catalog", catalogRoutes);
-  app.use("/api/content", contentRoutes);
-  app.use("/api/system", systemRoutes);
-
-  app.use((err, req, res, next) => {
-    console.error("[Unhandled Error]", err);
-    res.status(500).json({ error: err.message || "Internal server error" });
-  });
-
-  app.listen(PORT, () => {
-    console.log(`[Server] Easy Bazar Backend running on http://localhost:${PORT}`);
-  });
-}
-
-startServer().catch((err) => {
-  console.error("[Startup Error]", err);
-  process.exit(1);
-});

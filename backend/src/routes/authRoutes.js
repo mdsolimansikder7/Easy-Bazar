@@ -103,11 +103,12 @@ router.post("/login", async (req, res) => {
       role: user.role,
     });
 
-    // Set HttpOnly JWT cookie
+    // Set HttpOnly JWT cookie (cross-site compatible on Vercel HTTPS)
+    const isProd = process.env.NODE_ENV === "production" || !!process.env.VERCEL;
     res.cookie("eb_jwt", token, {
       httpOnly: true,
-      sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
+      sameSite: isProd ? "none" : "lax",
+      secure: isProd,
       maxAge: 7 * 24 * 60 * 60 * 1000,
     });
 

@@ -7,17 +7,27 @@ let authInstance = null;
 export function initBetterAuth(db) {
   if (authInstance) return authInstance;
 
+  const extraOrigins = (process.env.FRONTEND_URL || "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  const baseURL =
+    process.env.BETTER_AUTH_URL ||
+    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:5000");
+
   authInstance = betterAuth({
     database: mongodbAdapter(db),
     secret:
       process.env.BETTER_AUTH_SECRET ||
       "easy-bazar-better-auth-super-secret-key-change-in-prod-32chars",
-    baseURL: process.env.BETTER_AUTH_URL || "http://localhost:5000",
+    baseURL,
     basePath: "/api/auth",
     trustedOrigins: [
-      process.env.FRONTEND_URL || "http://localhost:3000",
+      ...extraOrigins,
       "http://localhost:3000",
       "http://127.0.0.1:3000",
+      "https://*.vercel.app",
     ],
     emailAndPassword: {
       enabled: true,

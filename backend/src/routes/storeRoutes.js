@@ -85,7 +85,9 @@ router.get("/bootstrap", async (req, res) => {
         payments: {
           ...(settings?.payments || { codEnabled: true }),
           sslcommerzEnabled: !!(
-            (integrations?.payments?.sslEnabled || integrations?.payments?.sslcommerzEnabled) &&
+            (integrations?.payments?.sslEnabled !== undefined
+              ? integrations.payments.sslEnabled
+              : integrations?.payments?.sslcommerzEnabled) &&
             integrations?.payments?.storeId
           ),
           sslcommerzSandbox:
@@ -553,7 +555,9 @@ router.post("/payments/sslcommerz/init", async (req, res) => {
 
     const integrations = await IntegrationSettings.findOne({ key: "singleton" }).lean();
     const payCfg = integrations?.payments || {};
-    const sslActive = !!(payCfg.sslEnabled || payCfg.sslcommerzEnabled);
+    const sslActive = !!(
+      payCfg.sslEnabled !== undefined ? payCfg.sslEnabled : payCfg.sslcommerzEnabled
+    );
     if (!sslActive || !payCfg.storeId || !payCfg.storePassword) {
       return res.status(400).json({ error: "SSLCommerz is not enabled or configured." });
     }
@@ -746,12 +750,31 @@ router.post("/payments/aamarpay/init", async (req, res) => {
       type: "json",
     };
 
-    const gwRes = await fetch(endpoint, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    const gwData = await gwRes.json();
+    let gwRes;
+    try {
+      gwRes = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(8000),
+      });
+    } catch (fetchErr) {
+      return res.status(502).json({
+        error: isSandbox
+          ? "aamarPay Sandbox server (sandbox.aamarpay.com) is currently unreachable or timed out. Please try again later or use Live credentials."
+          : `Could not reach aamarPay gateway: ${fetchErr.message}`,
+      });
+    }
+
+    const rawText = await gwRes.text();
+    let gwData = null;
+    try {
+      gwData = JSON.parse(rawText);
+    } catch {
+      return res.status(502).json({
+        error: `aamarPay returned unexpected response (${gwRes.status}): ${rawText.slice(0, 140)}`,
+      });
+    }
 
     if (gwData?.result !== "true" || !gwData?.payment_url) {
       const reason =
@@ -763,7 +786,13 @@ router.post("/payments/aamarpay/init", async (req, res) => {
       });
     }
 
-    return res.json({ gatewayUrl: gwData.payment_url });
+    const paymentUrl = String(gwData.payment_url).startsWith("http")
+      ? gwData.payment_url
+      : `${isSandbox ? "https://sandbox.aamarpay.com" : "https://secure.aamarpay.com"}/${String(
+          gwData.payment_url
+        ).replace(/^\/+/, "")}`;
+
+    return res.json({ gatewayUrl: paymentUrl });
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }

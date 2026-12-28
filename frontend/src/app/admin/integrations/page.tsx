@@ -129,7 +129,7 @@ export default function IntegrationsPage() {
       {/* Status Summary Row */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
         {[
-          { name: "SSLCommerz", ok: !!(data.payments?.sslEnabled || data.payments?.sslcommerzEnabled) },
+          { name: "SSLCommerz", ok: !!(data.payments?.sslEnabled ?? data.payments?.sslcommerzEnabled) },
           { name: "aamarPay", ok: !!data.payments?.aamarpayEnabled },
           { name: "AI Support", ok: !!data.aiAssistant?.enabled },
           { name: "Steadfast Courier", ok: !!data.couriers?.activeCourier },
@@ -493,7 +493,10 @@ export default function IntegrationsPage() {
                     <Label>Enable SSLCommerz v4 Gateway</Label>
                     <Switch
                       checked={!!section.sslEnabled}
-                      onCheckedChange={(v) => setField("sslEnabled", v)}
+                      onCheckedChange={(v) => {
+                        setField("sslEnabled", v);
+                        setField("sslcommerzEnabled", v);
+                      }}
                     />
                   </div>
                   <div className="space-y-1">
@@ -515,7 +518,10 @@ export default function IntegrationsPage() {
                     <Label>Sandbox Mode</Label>
                     <Switch
                       checked={!!section.sandbox}
-                      onCheckedChange={(v) => setField("sandbox", v)}
+                      onCheckedChange={(v) => {
+                        setField("sandbox", v);
+                        setField("sandboxMode", v);
+                      }}
                     />
                   </div>
 

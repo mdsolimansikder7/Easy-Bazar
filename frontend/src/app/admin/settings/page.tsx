@@ -760,7 +760,7 @@ export default function SettingsPage() {
                     <span className="text-xs font-semibold text-slate-900">
                       SSLCommerz Online Payment (bKash, Nagad, Cards)
                     </span>
-                    {(integrations?.payments?.sslEnabled || integrations?.payments?.sslcommerzEnabled) &&
+                    {(integrations?.payments?.sslEnabled ?? integrations?.payments?.sslcommerzEnabled) &&
                     integrations?.payments?.storeId ? (
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
                         Active {integrations?.payments?.sandbox ?? integrations?.payments?.sandboxMode ? "• Sandbox" : "• Live"}
@@ -785,7 +785,7 @@ export default function SettingsPage() {
                     Configure →
                   </a>
                   <Switch
-                    checked={!!(integrations?.payments?.sslEnabled || integrations?.payments?.sslcommerzEnabled)}
+                    checked={!!(integrations?.payments?.sslEnabled ?? integrations?.payments?.sslcommerzEnabled)}
                     onCheckedChange={toggleSslCommerz}
                   />
                 </div>

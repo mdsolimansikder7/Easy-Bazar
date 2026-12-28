@@ -152,10 +152,32 @@ function PaymentSuccessContent() {
                     <span>-{formatBDT(order.discount)}</span>
                   </div>
                 )}
-                <div className="flex justify-between font-bold text-sm text-slate-900 pt-1.5 border-t border-slate-200/70">
-                  <span>Total Paid</span>
-                  <span className="text-emerald-600">{formatBDT(order.total)}</span>
-                </div>
+                {isAdvanceMode || order.paymentStatus === "Partial" ? (
+                  <div className="pt-1.5 border-t border-slate-200/70 space-y-1">
+                    <div className="flex justify-between font-semibold text-slate-800">
+                      <span>Total Order Bill</span>
+                      <span>{formatBDT(order.total)}</span>
+                    </div>
+                    <div className="flex justify-between font-semibold text-emerald-700">
+                      <span>Advance Delivery Paid ({gatewayLabel})</span>
+                      <span>{formatBDT(order.paidAmount || order.deliveryCharge)}</span>
+                    </div>
+                    <div className="flex justify-between font-bold text-sm text-amber-700 pt-1 border-t border-dashed border-slate-200">
+                      <span>Due on Delivery (COD)</span>
+                      <span>
+                        {formatBDT(
+                          order.due ??
+                            Math.max(0, Number(order.total || 0) - Number(order.paidAmount || order.deliveryCharge || 0))
+                        )}
+                      </span>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex justify-between font-bold text-sm text-slate-900 pt-1.5 border-t border-slate-200/70">
+                    <span>Total Paid</span>
+                    <span className="text-emerald-600">{formatBDT(order.total)}</span>
+                  </div>
+                )}
               </div>
             </div>
 

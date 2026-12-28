@@ -21,13 +21,20 @@ export function printBrandedReceipt(
     "Thank you for shopping with Easy Bazar!";
   const origin = window.location.origin;
 
-  const badgeText =
-    gatewayLabel ||
-    (order.paymentStatus === "Paid" ? "PAID" : order.paymentMethod || "COD");
-  const isPaid =
-    String(order.paymentStatus || "").toLowerCase() === "paid" ||
-    String(badgeText).toLowerCase().includes("sslcommerz") ||
-    String(badgeText).toLowerCase().includes("aamarpay");
+  const totalAmount = Number(order.total || 0);
+  const statusLower = String(order.paymentStatus || "").toLowerCase();
+  const isFullPaid = statusLower === "paid";
+  const isPartial = statusLower === "partial";
+  const paidNow = isFullPaid
+    ? totalAmount
+    : Math.min(totalAmount, Math.max(0, Number(order.paidAmount || 0)));
+  const dueAmount = isFullPaid ? 0 : Math.max(0, totalAmount - paidNow);
+
+  const badgeText = isPartial
+    ? `COD • ADVANCE PAID`
+    : isFullPaid
+    ? `${gatewayLabel || "ONLINE"} • PAID`
+    : "CASH ON DELIVERY";
 
   const itemsHtml = (order.items || [])
     .map(
@@ -188,6 +195,30 @@ export function printBrandedReceipt(
       border: 1px solid #a7f3d0;
       vertical-align: middle;
     }
+    .due-pill {
+      display: inline-block;
+      margin-left: 6px;
+      padding: 1px 7px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 800;
+      background: #fffbeb;
+      color: #b45309;
+      border: 1px solid #fcd34d;
+      vertical-align: middle;
+    }
+    .t-row.paid-row {
+      color: #047857;
+      font-weight: 700;
+    }
+    .t-row.due-row {
+      margin-top: 6px;
+      padding-top: 8px;
+      border-top: 1.5px dashed #cbd5e1;
+      font-size: 14.5px;
+      font-weight: 800;
+      color: #b45309;
+    }
     .footer {
       margin-top: 14px;
       padding-top: 12px;
@@ -255,12 +286,27 @@ export function printBrandedReceipt(
               )}</span></div>`
             : ""
         }
-        <div class="t-row grand">
-          <span>${isPaid ? "TOTAL PAID" : "TOTAL AMOUNT"}${
-    isPaid ? `<span class="paid-pill">PAID</span>` : ""
-  }</span>
-          <span>${formatBDT(order.total)}</span>
+        <div class="t-row" style="margin-top:4px;padding-top:6px;border-top:1px solid #e2e8f0;font-weight:700;color:#0f172a;">
+          <span>Total Order Bill</span>
+          <strong>${formatBDT(totalAmount)}</strong>
         </div>
+        <div class="t-row paid-row">
+          <span>${isPartial ? `Advance Paid (${escapeHtml(gatewayLabel || "Online")})` : "Paid Amount"}${
+    paidNow > 0 ? `<span class="paid-pill">PAID</span>` : ""
+  }</span>
+          <strong>${formatBDT(paidNow)}</strong>
+        </div>
+        ${
+          dueAmount > 0
+            ? `<div class="t-row due-row">
+                <span>DUE ON DELIVERY (COD)<span class="due-pill">DUE</span></span>
+                <span>${formatBDT(dueAmount)}</span>
+              </div>`
+            : `<div class="t-row grand">
+                <span>AMOUNT DUE<span class="paid-pill">NO DUE</span></span>
+                <span>৳0</span>
+              </div>`
+        }
       </div>
 
       <div class="footer">

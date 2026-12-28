@@ -259,10 +259,21 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
             <div className="text-[11px] font-medium text-slate-400">ইজি বাজার অ্যাডমিন</div>
           </div>
         </Link>
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-          Live
-        </span>
+        {onNavigate ? (
+          <button
+            type="button"
+            onClick={onNavigate}
+            aria-label="Close menu"
+            className="w-8 h-8 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-slate-300 flex items-center justify-center cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        ) : (
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+            Live
+          </span>
+        )}
       </div>
 
       {/* Quick Menu Search */}
@@ -395,7 +406,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
     .toUpperCase();
 
   return (
-    <div className="min-h-screen flex bg-[#F5F7FB]">
+    <div className="min-h-screen flex bg-[#F5F7FB] overflow-x-clip">
       {/* Desktop Sidebar */}
       <aside
         className={cn(
@@ -407,9 +418,9 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
       </aside>
 
       {/* Main Content */}
-      <div className="flex-1 flex flex-col min-w-0 pb-16 lg:pb-0">
+      <div className="flex-1 flex flex-col min-w-0 pb-20 lg:pb-0">
         {/* Top Glassy Header Bar */}
-        <header className="h-16 bg-white/85 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-30 px-4 md:px-6 flex items-center justify-between gap-3">
+        <header className="h-14 sm:h-16 bg-white/85 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-30 px-3 sm:px-4 md:px-6 flex items-center justify-between gap-2 sm:gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <Button
               variant="ghost"
@@ -568,7 +579,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
         )}
 
         {/* Page Body */}
-        <main className="flex-1 p-4 md:p-6 max-w-[1440px] w-full mx-auto">{children}</main>
+        <main className="flex-1 p-3 sm:p-4 md:p-6 max-w-[1440px] w-full mx-auto">{children}</main>
       </div>
 
       {/* Mobile Bottom Nav */}

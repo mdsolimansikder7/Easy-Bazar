@@ -1,6 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { X, Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -307,17 +308,17 @@ export function DialogContent({
   children: React.ReactNode;
 }) {
   const { open, setOpen } = useContext(DialogCtx);
-  if (!open) return null;
+  if (!open || typeof document === "undefined") return null;
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+  return createPortal(
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
       <div
-        className="fixed inset-0 bg-slate-900/35 backdrop-blur-[2px]"
+        className="fixed inset-0 bg-slate-900/40 backdrop-blur-[2px]"
         onClick={() => setOpen(false)}
       />
       <div
         className={cn(
-          "relative z-10 w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-slate-200/80 animate-in fade-in zoom-in-95 duration-150",
+          "relative z-10 w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl bg-white p-5 sm:p-6 shadow-2xl border border-slate-200/80 animate-in fade-in zoom-in-95 duration-150",
           className
         )}
       >
@@ -331,7 +332,8 @@ export function DialogContent({
         </button>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 
@@ -388,6 +390,7 @@ export function SheetTrigger({
 }
 
 export function SheetContent({
+  side = "left",
   className,
   children,
 }: {
@@ -396,17 +399,28 @@ export function SheetContent({
   children: React.ReactNode;
 }) {
   const { open, setOpen } = useContext(SheetCtx);
-  if (!open) return null;
-  return (
-    <div className="fixed inset-0 z-50 flex">
+  if (!open || typeof document === "undefined") return null;
+  return createPortal(
+    <div
+      className={cn(
+        "fixed inset-0 z-[100] flex",
+        side === "right" ? "justify-end" : "justify-start"
+      )}
+    >
       <div
-        className="fixed inset-0 bg-slate-900/40 backdrop-blur-[2px]"
+        className="fixed inset-0 bg-slate-900/50 backdrop-blur-[2px]"
         onClick={() => setOpen(false)}
       />
-      <div className={cn("relative z-10 h-full bg-white shadow-2xl w-72", className)}>
+      <div
+        className={cn(
+          "relative z-10 h-dvh max-w-[85vw] bg-white shadow-2xl w-72 overflow-hidden",
+          className
+        )}
+      >
         {children}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 

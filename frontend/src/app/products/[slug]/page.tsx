@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import {
   Heart,
@@ -289,23 +290,30 @@ export default function ProductDetailPage() {
             </span>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="space-y-3">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
+            <div className="md:col-span-8 space-y-3">
               {reviews.length === 0 ? (
-                <p className="text-xs text-slate-500">No reviews yet. Be the first to review!</p>
+                <p className="text-xs text-slate-500">
+                  এখনো কোনো রিভিউ নেই। এই পণ্যটি কিনে ডেলিভারি পাওয়ার পর প্রথম রিভিউ দিন!
+                </p>
               ) : (
                 reviews.map((r: any) => (
-                  <div key={r._id} className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70 space-y-1.5">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-slate-900">{r.reviewerName}</span>
+                  <div key={r._id} className="p-4 rounded-xl bg-slate-50 border border-slate-200/70 space-y-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-bold text-slate-900">{r.reviewerName}</span>
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80 text-[10px] font-semibold">
+                          ✓ Verified Purchase
+                        </span>
+                      </div>
                       <span className="text-[11px] text-slate-400">{formatDate(r.createdAt)}</span>
                     </div>
                     <div className="flex gap-0.5 text-amber-400">
                       {Array.from({ length: r.rating }).map((_, i) => (
-                        <Star key={i} className="w-3 h-3 fill-amber-400" />
+                        <Star key={i} className="w-3.5 h-3.5 fill-amber-400" />
                       ))}
                     </div>
-                    <p className="text-xs text-slate-700">{r.reviewText}</p>
+                    <p className="text-xs text-slate-700 leading-relaxed">{r.reviewText}</p>
                     {Array.isArray(r.images) && r.images.length > 0 && (
                       <div className="flex flex-wrap gap-2 pt-1.5">
                         {r.images.map((imgUrl: string, idx: number) => (
@@ -331,39 +339,19 @@ export default function ProductDetailPage() {
               )}
             </div>
 
-            <form onSubmit={submitReview} className="space-y-3 p-4 rounded-xl bg-slate-50 border border-slate-200/70">
-              <div className="text-sm font-bold text-slate-900">Submit Your Review</div>
-              <div className="space-y-1">
-                <Label>Your Rating (1–5)</Label>
-                <Input
-                  type="number"
-                  min={1}
-                  max={5}
-                  value={reviewForm.rating}
-                  onChange={(e) => setReviewForm({ ...reviewForm, rating: Number(e.target.value) })}
-                />
+            {/* Verified Buyers Only Notice Card */}
+            <div className="md:col-span-4 p-5 rounded-2xl bg-indigo-50/50 border border-indigo-100 space-y-3">
+              <div className="text-sm font-bold text-slate-900">
+                Verified Buyer Reviews Only
               </div>
-              <div className="space-y-1">
-                <Label>Your Name *</Label>
-                <Input
-                  required
-                  value={reviewForm.reviewerName}
-                  onChange={(e) => setReviewForm({ ...reviewForm, reviewerName: e.target.value })}
-                />
-              </div>
-              <div className="space-y-1">
-                <Label>Your Review *</Label>
-                <Textarea
-                  required
-                  rows={3}
-                  value={reviewForm.reviewText}
-                  onChange={(e) => setReviewForm({ ...reviewForm, reviewText: e.target.value })}
-                />
-              </div>
-              <Button type="submit" size="sm">
-                Submit Review
+              <p className="text-xs text-slate-600 leading-relaxed">
+                শুধুমাত্র এই পণ্যটি কিনে <strong>Delivered</strong> হওয়ার পর আপনার{" "}
+                <strong>Customer Dashboard → My Orders</strong> থেকে ছবি ও রেটিংসহ রিভিউ দিতে পারবেন।
+              </p>
+              <Button size="sm" asChild className="w-full">
+                <Link href="/account">Go to My Orders →</Link>
               </Button>
-            </form>
+            </div>
           </div>
         </section>
 

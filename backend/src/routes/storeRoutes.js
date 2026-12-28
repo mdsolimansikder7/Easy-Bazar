@@ -222,9 +222,34 @@ router.post("/products/:slug/reviews", async (req, res) => {
     const product = await Product.findOne({ slug: req.params.slug }).lean();
     if (!product) return res.status(404).json({ error: "Product not found" });
 
-    const { reviewerName, reviewerPhone = "", orderNumber = "", rating = 5, reviewText, images = [] } = req.body;
+    const { reviewerName, reviewerPhone = "", reviewerEmail = "", orderNumber = "", rating = 5, reviewText, images = [] } = req.body;
     if (!reviewerName?.trim() || !reviewText?.trim()) {
       return res.status(400).json({ error: "Name and review text are required." });
+    }
+
+    // Verified Purchase check: must have a Delivered order containing this product
+    const orderQuery = {
+      status: "Delivered",
+      "items.name": { $regex: `^${product.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, $options: "i" },
+    };
+    if (orderNumber?.trim()) {
+      orderQuery.orderNumber = orderNumber.trim();
+    } else if (reviewerPhone?.trim() || reviewerEmail?.trim()) {
+      orderQuery.$or = [
+        ...(reviewerPhone?.trim() ? [{ customerPhone: reviewerPhone.trim() }] : []),
+        ...(reviewerEmail?.trim() ? [{ customerEmail: reviewerEmail.trim().toLowerCase() }] : []),
+      ];
+    } else {
+      return res.status(403).json({
+        error: "শুধুমাত্র এই পণ্যটি কিনে ডেলিভারি পাওয়ার পর রিভিউ দেওয়া যাবে।",
+      });
+    }
+
+    const verifiedOrder = await Order.findOne(orderQuery).lean();
+    if (!verifiedOrder) {
+      return res.status(403).json({
+        error: "শুধুমাত্র এই পণ্যটি কিনে ডেলিভারি পাওয়ার পর রিভিউ দেওয়া যাবে (Verified Purchase required)।",
+      });
     }
 
     const settings = await SiteSettings.findOne({ key: "singleton" }).lean();
@@ -236,9 +261,9 @@ router.post("/products/:slug/reviews", async (req, res) => {
 
     const review = await ProductReview.create({
       productName: product.name,
-      orderNumber: String(orderNumber || "").trim(),
+      orderNumber: verifiedOrder.orderNumber,
       reviewerName: reviewerName.trim(),
-      reviewerPhone: String(reviewerPhone || "").trim(),
+      reviewerPhone: String(reviewerPhone || verifiedOrder.customerPhone || "").trim(),
       rating: Math.min(5, Math.max(1, Number(rating) || 5)),
       reviewText: reviewText.trim(),
       images: cleanImages,
@@ -1272,6 +1297,32 @@ router.post("/reviews", async (req, res) => {
         .json({ error: "Product name, your name, and review message are required." });
     }
 
+    if (!orderNumber?.trim()) {
+      return res.status(403).json({
+        error: "শুধুমাত্র এই পণ্যটি কিনে ডেলিভারি পাওয়ার পর রিভিউ দেওয়া যাবে।",
+      });
+    }
+
+    const verifiedOrder = await Order.findOne({
+      orderNumber: orderNumber.trim(),
+      status: "Delivered",
+      "items.name": { $regex: `^${productName.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, $options: "i" },
+    }).lean();
+
+    if (!verifiedOrder) {
+      return res.status(403).json({
+        error: "শুধুমাত্র এই পণ্যটি কিনে ডেলিভারি পাওয়ার পর রিভিউ দেওয়া যাবে (Verified Purchase required)।",
+      });
+    }
+
+    const duplicate = await ProductReview.findOne({
+      orderNumber: verifiedOrder.orderNumber,
+      productName: productName.trim(),
+    }).lean();
+    if (duplicate) {
+      return res.status(409).json({ error: "আপনি এই অর্ডারের পণ্যটিতে ইতিমধ্যে রিভিউ দিয়েছেন।" });
+    }
+
     const settings = await SiteSettings.findOne({ key: "singleton" }).lean();
     const autoApprove = !!settings?.reviewSettings?.autoApprove;
     const cleanImages = Array.isArray(images)
@@ -1280,9 +1331,9 @@ router.post("/reviews", async (req, res) => {
 
     const review = await ProductReview.create({
       productName: productName.trim(),
-      orderNumber: String(orderNumber || "").trim(),
+      orderNumber: verifiedOrder.orderNumber,
       reviewerName: reviewerName.trim(),
-      reviewerPhone: String(reviewerPhone || "").trim(),
+      reviewerPhone: String(reviewerPhone || verifiedOrder.customerPhone || "").trim(),
       rating: Math.min(5, Math.max(1, Number(rating) || 5)),
       reviewText: reviewText.trim(),
       images: cleanImages,

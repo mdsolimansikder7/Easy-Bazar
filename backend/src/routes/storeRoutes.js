@@ -1,0 +1,528 @@
+import express from "express";
+import { Category, Brand, Product, ComboProduct } from "../models/CatalogModels.js";
+import { Order, Customer, Coupon } from "../models/SalesModels.js";
+import { ChatConversation, Notification } from "../models/CommunicationModels.js";
+import {
+  HomepageSection,
+  HomepageCategoryRow,
+  HeroSlide,
+  HeroBadge,
+  StoreReview,
+  MenuItem,
+  ProductReview,
+  PopupAd,
+  Faq,
+  FeatureItem,
+  CmsPage,
+  LandingPage,
+} from "../models/ContentModels.js";
+import { SiteSettings } from "../models/SystemModels.js";
+import { logAudit } from "../utils/helpers.js";
+
+const router = express.Router();
+
+// GET /api/store/bootstrap — Everything needed to render header, homepage, footer, popups
+router.get("/bootstrap", async (req, res) => {
+  try {
+    const [
+      categories,
+      brands,
+      products,
+      combos,
+      slides,
+      badges,
+      features,
+      sections,
+      categoryRows,
+      reviews,
+      popups,
+      faqs,
+      pages,
+      menus,
+      settings,
+    ] = await Promise.all([
+      Category.find({ active: true }).sort({ sortOrder: 1 }).lean(),
+      Brand.find({ active: true }).sort({ sortOrder: 1 }).lean(),
+      Product.find({ active: true }).sort({ createdAt: -1 }).lean(),
+      ComboProduct.find({ status: "active" }).sort({ createdAt: -1 }).lean(),
+      HeroSlide.find({ active: true }).sort({ sortOrder: 1 }).lean(),
+      HeroBadge.find({ enabled: true }).sort({ sortOrder: 1 }).lean(),
+      FeatureItem.find({ active: true }).sort({ sortOrder: 1 }).lean(),
+      HomepageSection.find().sort({ sortOrder: 1 }).lean(),
+      HomepageCategoryRow.find({ enabled: true }).sort({ sortOrder: 1 }).lean(),
+      StoreReview.find({ active: true }).sort({ sortOrder: 1 }).lean(),
+      PopupAd.find({ active: true }).sort({ createdAt: -1 }).limit(1).lean(),
+      Faq.find({ active: true }).sort({ sortOrder: 1 }).lean(),
+      CmsPage.find({ published: true }).sort({ sortOrder: 1 }).lean(),
+      MenuItem.find({ visible: true }).sort({ sortOrder: 1 }).lean(),
+      SiteSettings.findOne({ key: "singleton" }).lean(),
+    ]);
+
+    return res.json({
+      categories,
+      brands,
+      products,
+      combos,
+      slides,
+      badges,
+      features,
+      sections,
+      categoryRows,
+      reviews,
+      popup: popups[0] || null,
+      faqs,
+      pages,
+      menus,
+      settings: {
+        general: settings?.general || { siteName: "Easy Bazar", currencySymbol: "৳", primaryColor: "#4F46E5", headerColor: "#0E1525" },
+        logo: settings?.logo || {},
+        header: settings?.header || {},
+        storeInfo: settings?.storeInfo || {},
+        shop: settings?.shop || {},
+        shipping: settings?.shipping || { insideDhakaFee: 60, outsideDhakaFee: 120, freeDeliveryMin: 2000 },
+        payments: settings?.payments || { codEnabled: true },
+        checkout: settings?.checkout || {},
+        footer: settings?.footer || {},
+        seo: settings?.seo || {},
+        maintenance: settings?.maintenance || { enabled: false },
+        sliderOptions: settings?.sliderOptions || { enabled: true, autoPlay: true, showArrows: true, showDots: true, delayMs: 4500 },
+        comboCarousel: settings?.comboCarousel || { title: "Combo Offers", placement: "Before Wide Banner" },
+        couponSettings: settings?.couponSettings || { showCouponBoxAtCheckout: true },
+      },
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /api/store/products — Search, filter, sort
+router.get("/products", async (req, res) => {
+  try {
+    const { q = "", category = "", brand = "", inStock = "", offer = "", sort = "default" } = req.query;
+    const filter = { active: true };
+
+    if (q) {
+      filter.$or = [
+        { name: { $regex: q, $options: "i" } },
+        { sku: { $regex: q, $options: "i" } },
+        { shortDescription: { $regex: q, $options: "i" } },
+        { categories: { $regex: q, $options: "i" } },
+      ];
+    }
+    if (category) {
+      filter.categories = { $regex: `^${category}$`, $options: "i" };
+    }
+    if (brand) {
+      filter.brand = { $regex: `^${brand}$`, $options: "i" };
+    }
+    if (inStock === "true") {
+      filter.stock = { $gt: 0 };
+    }
+    if (offer === "true") {
+      filter.$or = [
+        { flashSale: true },
+        { $expr: { $and: [{ $gt: ["$salePrice", 0] }, { $lt: ["$salePrice", "$regularPrice"] }] } },
+      ];
+    }
+
+    let sortObj = { createdAt: -1 };
+    if (sort === "oldest") sortObj = { createdAt: 1 };
+    if (sort === "price_asc") sortObj = { salePrice: 1, regularPrice: 1 };
+    if (sort === "price_desc") sortObj = { salePrice: -1, regularPrice: -1 };
+    if (sort === "popular") sortObj = { soldCount: -1 };
+
+    const products = await Product.find(filter).sort(sortObj).lean();
+    return res.json({ products, total: products.length });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /api/store/products/:slug
+router.get("/products/:slug", async (req, res) => {
+  try {
+    const product = await Product.findOne({ slug: req.params.slug, active: true }).lean();
+    if (!product) return res.status(404).json({ error: "Product not found" });
+
+    const [reviews, related] = await Promise.all([
+      ProductReview.find({ productName: product.name, status: "Approved" })
+        .sort({ createdAt: -1 })
+        .lean(),
+      Product.find({
+        _id: { $ne: product._id },
+        active: true,
+        ...(product.categories?.length ? { categories: { $in: product.categories } } : {}),
+      })
+        .limit(8)
+        .lean(),
+    ]);
+
+    return res.json({ product, reviews, related });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/store/products/:slug/reviews
+router.post("/products/:slug/reviews", async (req, res) => {
+  try {
+    const product = await Product.findOne({ slug: req.params.slug }).lean();
+    if (!product) return res.status(404).json({ error: "Product not found" });
+
+    const { reviewerName, rating = 5, reviewText } = req.body;
+    if (!reviewerName?.trim() || !reviewText?.trim()) {
+      return res.status(400).json({ error: "Name and review text are required." });
+    }
+
+    const settings = await SiteSettings.findOne({ key: "singleton" }).lean();
+    const autoApprove = !!settings?.reviewSettings?.autoApprove;
+
+    const review = await ProductReview.create({
+      productName: product.name,
+      reviewerName: reviewerName.trim(),
+      rating: Math.min(5, Math.max(1, Number(rating) || 5)),
+      reviewText: reviewText.trim(),
+      status: autoApprove ? "Approved" : "Pending",
+    });
+
+    return res.status(201).json({
+      review,
+      message: autoApprove
+        ? "Thank you! Your review is now live."
+        : "Thank you! Your review was submitted for moderation.",
+    });
+  } catch (err) {
+    return res.status(400).json({ error: err.message });
+  }
+});
+
+// POST /api/store/coupons/validate
+router.post("/coupons/validate", async (req, res) => {
+  try {
+    const { code = "", subtotal = 0 } = req.body;
+    const coupon = await Coupon.findOne({
+      code: code.toUpperCase().trim(),
+      active: true,
+    }).lean();
+
+    if (!coupon) {
+      return res.status(404).json({ error: "Invalid or inactive coupon code." });
+    }
+    if (coupon.expiresAt && new Date(coupon.expiresAt) < new Date()) {
+      return res.status(400).json({ error: "This coupon has expired." });
+    }
+    if (coupon.minOrder && subtotal < coupon.minOrder) {
+      return res
+        .status(400)
+        .json({ error: `Minimum order of ৳${coupon.minOrder} is required for this coupon.` });
+    }
+
+    let discount =
+      coupon.type === "percentage"
+        ? Math.round((subtotal * coupon.value) / 100)
+        : coupon.value;
+    if (coupon.maxDiscount && coupon.maxDiscount > 0) {
+      discount = Math.min(discount, coupon.maxDiscount);
+    }
+    discount = Math.min(discount, subtotal);
+
+    return res.json({
+      valid: true,
+      code: coupon.code,
+      title: coupon.title,
+      discount,
+    });
+  } catch (err) {
+    return res.status(400).json({ error: err.message });
+  }
+});
+
+// POST /api/store/orders — Public customer checkout
+router.post("/orders", async (req, res) => {
+  try {
+    const {
+      items = [],
+      customerName,
+      customerPhone,
+      deliveryAddress,
+      deliveryZone = "Inside Dhaka City",
+      customerNote = "",
+      paymentMethod = "Cash on Delivery (COD)",
+      couponCode = "",
+      discount = 0,
+    } = req.body;
+
+    if (!items.length || !customerName?.trim() || !customerPhone?.trim() || !deliveryAddress?.trim()) {
+      return res.status(400).json({ error: "Please fill all required delivery fields and add items." });
+    }
+
+    const settings = await SiteSettings.findOne({ key: "singleton" }).lean();
+    const shippingCfg = settings?.shipping || { insideDhakaFee: 60, outsideDhakaFee: 120, freeDeliveryMin: 2000 };
+    const prefix = settings?.invoiceLabels?.invoicePrefix || "EB-";
+
+    const normalizedItems = items.map((it) => ({
+      productId: it.productId || "",
+      name: it.name,
+      variant: it.variant || "",
+      qty: Number(it.qty) || 1,
+      unitPrice: Number(it.unitPrice) || 0,
+      subtotal: (Number(it.qty) || 1) * (Number(it.unitPrice) || 0),
+      image: it.image || "",
+    }));
+
+    const subtotal = normalizedItems.reduce((s, it) => s + it.subtotal, 0);
+    const freeMin = Number(shippingCfg.freeDeliveryMin || 0);
+    const baseDelivery =
+      deliveryZone === "Inside Dhaka City"
+        ? Number(shippingCfg.insideDhakaFee ?? 60)
+        : Number(shippingCfg.outsideDhakaFee ?? 120);
+    const deliveryCharge = freeMin > 0 && subtotal >= freeMin ? 0 : baseDelivery;
+    const finalDiscount = Math.max(0, Number(discount || 0));
+    const total = Math.max(0, subtotal + deliveryCharge - finalDiscount);
+
+    const count = await Order.countDocuments();
+    const cleanPrefix = prefix.endsWith("-") ? prefix : `${prefix}-`;
+    const orderNumber = `${cleanPrefix}${String(1001 + count).padStart(4, "0")}`;
+
+    const order = await Order.create({
+      orderNumber,
+      items: normalizedItems,
+      customerName: customerName.trim(),
+      customerPhone: customerPhone.trim(),
+      deliveryAddress: deliveryAddress.trim(),
+      deliveryZone,
+      customerNote: customerNote.trim(),
+      ipAddress: req.ip || "127.0.0.1",
+      source: "Website",
+      status: "Pending",
+      paymentMethod,
+      paymentStatus: "Unpaid",
+      paidAmount: 0,
+      deliveryCharge,
+      discount: finalDiscount,
+      subtotal,
+      total,
+      due: total,
+      statusHistory: [
+        {
+          status: "Pending",
+          note: couponCode ? `Order placed via storefront (Coupon: ${couponCode})` : "Order placed via storefront",
+          changedBy: "Customer",
+          at: new Date(),
+        },
+      ],
+    });
+
+    // Update customer & stock
+    await Customer.findOneAndUpdate(
+      { phone: customerPhone.trim() },
+      {
+        $set: {
+          name: customerName.trim(),
+          address: deliveryAddress.trim(),
+          district: deliveryZone === "Inside Dhaka City" ? "Dhaka" : "Outside Dhaka",
+          lastOrderAt: new Date(),
+        },
+        $inc: { totalOrders: 1, totalSpent: total },
+      },
+      { upsert: true }
+    );
+
+    for (const it of normalizedItems) {
+      if (it.productId) {
+        await Product.findByIdAndUpdate(it.productId, {
+          $inc: { stock: -it.qty, soldCount: it.qty },
+        }).catch(() => {});
+      }
+    }
+
+    if (couponCode) {
+      await Coupon.findOneAndUpdate(
+        { code: couponCode.toUpperCase().trim() },
+        { $inc: { usedCount: 1 } }
+      ).catch(() => {});
+    }
+
+    await Notification.create({
+      title: `New Order ${order.orderNumber}`,
+      message: `${order.customerName} placed a Website order of ৳${order.total}`,
+      orderNumber: order.orderNumber,
+      customerName: order.customerName,
+      customerPhone: order.customerPhone,
+      total: order.total,
+      zone: order.deliveryZone,
+      read: false,
+    });
+
+    await logAudit({
+      channel: "orders",
+      action: "ORDER_CREATED",
+      details: `Storefront order ${order.orderNumber} placed by ${order.customerName} (৳${order.total})`,
+      user: order.customerName,
+      ipAddress: req.ip,
+    });
+
+    return res.status(201).json({ order });
+  } catch (err) {
+    return res.status(400).json({ error: err.message });
+  }
+});
+
+// GET /api/store/orders/track/:orderNumber
+router.get("/orders/track/:orderNumber", async (req, res) => {
+  try {
+    const raw = req.params.orderNumber.trim().replace(/^#/, "");
+    const order = await Order.findOne({
+      orderNumber: { $regex: `^${raw}$`, $options: "i" },
+    }).lean();
+    if (!order) {
+      return res.status(404).json({ error: `Order "${raw}" not found. Please check your Order ID.` });
+    }
+    return res.json({ order });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/store/chat — Customer live chat widget message
+router.post("/chat", async (req, res) => {
+  try {
+    const { customerName = "Store Visitor", customerPhone = "", text = "" } = req.body;
+    if (!text.trim()) return res.status(400).json({ error: "Message text required" });
+
+    let conv = await ChatConversation.findOne({
+      $or: [
+        ...(customerPhone ? [{ customerPhone }] : []),
+        { customerName, ipAddress: req.ip || "127.0.0.1" },
+      ],
+    });
+
+    if (!conv) {
+      conv = await ChatConversation.create({
+        customerName,
+        customerPhone: customerPhone || "Guest",
+        ipAddress: req.ip || "127.0.0.1",
+        mode: "ai",
+        unreadCount: 1,
+        lastMessage: text.trim(),
+        lastMessageAt: new Date(),
+        messages: [{ sender: "customer", text: text.trim(), createdAt: new Date() }],
+      });
+    } else {
+      conv.messages.push({ sender: "customer", text: text.trim(), createdAt: new Date() });
+      conv.lastMessage = text.trim();
+      conv.lastMessageAt = new Date();
+      conv.unreadCount = (conv.unreadCount || 0) + 1;
+    }
+
+    // Instant helpful AI auto-reply when conversation is in AI mode
+    let autoReply = null;
+    if (conv.mode === "ai") {
+      autoReply =
+        "ধন্যবাদ Easy Bazar-এ মেসেজ করার জন্য! আমাদের প্রোডাক্টগুলো ১০০% খাঁটি এবং সারাদেশে ক্যাশ অন ডেলিভারিতে পাওয়া যায়। আপনি কোন প্রোডাক্ট বা অর্ডার সম্পর্কে জানতে চান বলুন, আমাদের টিম এখনই সাহায্য করছে।";
+      conv.messages.push({ sender: "ai", text: autoReply, createdAt: new Date() });
+      conv.lastMessage = `AI: ${autoReply}`;
+    }
+
+    await conv.save();
+    return res.json({ conversation: conv, reply: autoReply });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /api/store/pages/:slug
+router.get("/pages/:slug", async (req, res) => {
+  const page = await CmsPage.findOne({ slug: req.params.slug, published: true }).lean();
+  if (!page) return res.status(404).json({ error: "Page not found" });
+  return res.json({ page });
+});
+
+// GET /api/store/offers/:slug — Public Offer Landing Page + view counter
+router.get("/offers/:slug", async (req, res) => {
+  try {
+    const offer = await LandingPage.findOneAndUpdate(
+      { slug: req.params.slug, status: "Published" },
+      { $inc: { views: 1 } },
+      { new: true }
+    ).lean();
+    if (!offer) return res.status(404).json({ error: "Offer landing page not found" });
+    return res.json({ offer });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /api/store/customer/dashboard — Customer orders, stats & saved profile
+router.get("/customer/dashboard", async (req, res) => {
+  try {
+    const phone = String(req.query.phone || "").trim();
+    const email = String(req.query.email || "").trim();
+
+    let customer = null;
+    if (phone || email) {
+      const or = [];
+      if (phone) or.push({ phone });
+      if (email) or.push({ email: { $regex: `^${email}$`, $options: "i" } });
+      customer = await Customer.findOne({ $or: or }).lean();
+    }
+
+    let orders = [];
+    if (phone) {
+      orders = await Order.find({ customerPhone: phone }).sort({ createdAt: -1 }).lean();
+    } else if (customer?.phone) {
+      orders = await Order.find({ customerPhone: customer.phone }).sort({ createdAt: -1 }).lean();
+    }
+
+    const totalOrders = orders.length;
+    const deliveredOrders = orders.filter((o) => o.status === "Delivered").length;
+    const pendingOrders = orders.filter((o) =>
+      ["Pending", "Confirmed", "Processing", "Shipped", "On Hold"].includes(o.status)
+    ).length;
+    const totalSpent = orders
+      .filter((o) => o.status !== "Cancelled" && o.status !== "Returned")
+      .reduce((sum, o) => sum + Number(o.total || 0), 0);
+
+    return res.json({
+      customer,
+      stats: { totalOrders, pendingOrders, deliveredOrders, totalSpent },
+      orders,
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+// PUT /api/store/customer/profile — Update or create customer profile in DB
+router.put("/customer/profile", async (req, res) => {
+  try {
+    const { name, phone, email = "", address = "", district = "Dhaka" } = req.body;
+    if (!name?.trim() || (!phone?.trim() && !email?.trim())) {
+      return res.status(400).json({ error: "Name and mobile number (or email) are required." });
+    }
+
+    const filter = phone?.trim()
+      ? { phone: phone.trim() }
+      : { email: email.trim().toLowerCase() };
+
+    const customer = await Customer.findOneAndUpdate(
+      filter,
+      {
+        $set: {
+          name: name.trim(),
+          ...(phone?.trim() ? { phone: phone.trim() } : {}),
+          email: email.trim().toLowerCase(),
+          address: address.trim(),
+          district: district.trim() || "Dhaka",
+        },
+      },
+      { upsert: true, new: true }
+    ).lean();
+
+    return res.json({ customer });
+  } catch (err) {
+    return res.status(400).json({ error: err.message });
+  }
+});
+
+export default router;

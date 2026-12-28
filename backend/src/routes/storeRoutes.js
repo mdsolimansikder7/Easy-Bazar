@@ -724,19 +724,23 @@ router.get("/customer/dashboard", async (req, res) => {
       .reduce((sum, o) => sum + Number(o.total || 0), 0);
 
     const orderNumbers = orders.map((o) => o.orderNumber).filter(Boolean);
-    const existingReviews = orderNumbers.length
-      ? await ProductReview.find(
-          { orderNumber: { $in: orderNumbers } },
-          { orderNumber: 1, productName: 1 }
-        ).lean()
+    const reviewOr = [];
+    if (orderNumbers.length) reviewOr.push({ orderNumber: { $in: orderNumbers } });
+    if (effectivePhone) reviewOr.push({ reviewerPhone: effectivePhone });
+
+    const customerReviews = reviewOr.length
+      ? await ProductReview.find({ $or: reviewOr }).sort({ createdAt: -1 }).lean()
       : [];
-    const reviewedKeys = existingReviews.map((r) => `${r.orderNumber}::${r.productName}`);
+    const reviewedKeys = customerReviews
+      .filter((r) => r.orderNumber && r.productName)
+      .map((r) => `${r.orderNumber}::${r.productName}`);
 
     return res.json({
       customer,
       stats: { totalOrders, pendingOrders, deliveredOrders, totalSpent },
       orders,
       reviewedKeys,
+      reviews: customerReviews,
     });
   } catch (err) {
     return res.status(500).json({ error: err.message });

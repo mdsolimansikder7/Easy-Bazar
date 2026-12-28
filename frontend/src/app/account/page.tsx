@@ -39,7 +39,7 @@ interface CustomerProfile {
   avatar?: string;
 }
 
-type TabKey = "overview" | "orders" | "wishlist" | "profile";
+type TabKey = "overview" | "orders" | "reviews" | "wishlist" | "profile";
 
 const STATUS_STYLE: Record<string, string> = {
   Pending: "bg-amber-50 text-amber-700 border-amber-200",
@@ -73,6 +73,7 @@ export default function CustomerDashboardPage() {
   const [statusFilter, setStatusFilter] = useState("All");
   const [allProducts, setAllProducts] = useState<any[]>([]);
   const [reviewedKeys, setReviewedKeys] = useState<string[]>([]);
+  const [myReviews, setMyReviews] = useState<any[]>([]);
 
   // Delivered Order Review Modal state
   const [reviewTarget, setReviewTarget] = useState<{
@@ -138,6 +139,7 @@ export default function CustomerDashboardPage() {
         setOrders(res.orders || []);
         if (res.stats) setStats(res.stats);
         if (Array.isArray(res.reviewedKeys)) setReviewedKeys(res.reviewedKeys);
+        if (Array.isArray(res.reviews)) setMyReviews(res.reviews);
         if (res.customer) {
           setAddress((prev) => prev || res.customer.address || "");
           setDistrict((prev) => prev || res.customer.district || "Dhaka");
@@ -263,7 +265,7 @@ export default function CustomerDashboardPage() {
     if (!reviewTarget || !reviewText.trim()) return;
     setSubmittingReview(true);
     try {
-      const res = await apiFetch<{ message?: string }>("/api/store/reviews", {
+      const res = await apiFetch<{ message?: string; review?: any }>("/api/store/reviews", {
         method: "POST",
         body: JSON.stringify({
           productName: reviewTarget.productName,
@@ -277,6 +279,9 @@ export default function CustomerDashboardPage() {
       });
       const key = `${reviewTarget.orderNumber}::${reviewTarget.productName}`;
       setReviewedKeys((prev) => [...prev, key]);
+      if (res.review) {
+        setMyReviews((prev) => [res.review, ...prev]);
+      }
       setReviewTarget(null);
       toast.success(res.message || "ধন্যবাদ! আপনার রিভিউ জমা হয়েছে।");
     } catch (err: any) {
@@ -284,6 +289,21 @@ export default function CustomerDashboardPage() {
     } finally {
       setSubmittingReview(false);
     }
+  };
+
+  const resolveProductHref = (itemOrName: any): string | null => {
+    if (typeof itemOrName === "object" && itemOrName?.slug) {
+      return `/products/${itemOrName.slug}`;
+    }
+    const id = typeof itemOrName === "object" ? itemOrName?.productId : "";
+    const targetName =
+      typeof itemOrName === "string" ? itemOrName : itemOrName?.name || "";
+    const found = allProducts.find(
+      (p) =>
+        (id && p._id === id) ||
+        (targetName && p.name?.toLowerCase() === targetName.toLowerCase())
+    );
+    return found?.slug ? `/products/${found.slug}` : null;
   };
 
   const pendingReviewItems = orders
@@ -389,6 +409,7 @@ export default function CustomerDashboardPage() {
                 {[
                   { key: "overview", label: "Dashboard Overview", icon: LayoutDashboard },
                   { key: "orders", label: `My Orders (${stats.totalOrders})`, icon: Package },
+                  { key: "reviews", label: `My Reviews (${myReviews.length})`, icon: Star },
                   { key: "wishlist", label: `Wishlist (${wishlist.length})`, icon: Heart },
                   { key: "profile", label: "Profile & Address", icon: User },
                 ].map((item) => {
@@ -720,12 +741,10 @@ export default function CustomerDashboardPage() {
                         </div>
 
                         <div className="space-y-2.5">
-                          {(o.items || []).map((it: any, idx: number) => (
-                            <div
-                              key={idx}
-                              className="flex items-center justify-between gap-3 text-xs"
-                            >
-                              <div className="flex items-center gap-3 min-w-0">
+                          {(o.items || []).map((it: any, idx: number) => {
+                            const href = resolveProductHref(it);
+                            const rowInner = (
+                              <>
                                 <div className="w-11 h-11 rounded-lg bg-slate-100 overflow-hidden shrink-0 flex items-center justify-center">
                                   {it.image ? (
                                     // eslint-disable-next-line @next/next/no-img-element
@@ -739,7 +758,7 @@ export default function CustomerDashboardPage() {
                                   )}
                                 </div>
                                 <div className="min-w-0">
-                                  <div className="font-semibold text-slate-800 truncate">
+                                  <div className="font-semibold text-slate-800 group-hover:text-indigo-600 transition-colors truncate">
                                     {it.name}
                                   </div>
                                   <div className="text-[11px] text-slate-500">
@@ -747,12 +766,31 @@ export default function CustomerDashboardPage() {
                                     {it.variant ? ` • ${it.variant}` : ""}
                                   </div>
                                 </div>
+                              </>
+                            );
+                            return (
+                              <div
+                                key={idx}
+                                className="flex items-center justify-between gap-3 text-xs"
+                              >
+                                {href ? (
+                                  <Link
+                                    href={href}
+                                    className="group flex items-center gap-3 min-w-0 flex-1"
+                                  >
+                                    {rowInner}
+                                  </Link>
+                                ) : (
+                                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                                    {rowInner}
+                                  </div>
+                                )}
+                                <div className="font-bold text-slate-800 shrink-0">
+                                  {formatBDT(it.subtotal || it.qty * it.unitPrice)}
+                                </div>
                               </div>
-                              <div className="font-bold text-slate-800 shrink-0">
-                                {formatBDT(it.subtotal || it.qty * it.unitPrice)}
-                              </div>
-                            </div>
-                          ))}
+                            );
+                          })}
                         </div>
 
                         <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3 text-xs">
@@ -805,6 +843,110 @@ export default function CustomerDashboardPage() {
                         </div>
                       </div>
                     ))
+                  )}
+                </div>
+              )}
+
+              {/* ---------- MY REVIEWS TAB ---------- */}
+              {tab === "reviews" && (
+                <div className="space-y-4">
+                  <div className="eb-card p-5 flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h2 className="text-lg font-bold text-slate-900">My Product Reviews</h2>
+                      <p className="text-xs text-slate-500">
+                        আপনি যে যে প্রোডাক্টে রিভিউ দিয়েছেন তার তালিকা ({myReviews.length})
+                      </p>
+                    </div>
+                    {pendingReviewItems.length > 0 && (
+                      <Button size="sm" onClick={() => setTab("orders")}>
+                        {pendingReviewItems.length} Pending Review(s) →
+                      </Button>
+                    )}
+                  </div>
+
+                  {myReviews.length === 0 ? (
+                    <div className="eb-card p-10 text-center space-y-3">
+                      <Star className="w-10 h-10 text-slate-300 mx-auto" />
+                      <div className="text-sm font-semibold text-slate-700">
+                        You haven&apos;t written any reviews yet
+                      </div>
+                      <p className="text-xs text-slate-500">
+                        অর্ডার Delivered হলে My Orders থেকে রিভিউ দিতে পারবেন।
+                      </p>
+                      <Button size="sm" onClick={() => setTab("orders")}>
+                        View My Orders
+                      </Button>
+                    </div>
+                  ) : (
+                    myReviews.map((r: any) => {
+                      const href = resolveProductHref(r.productName);
+                      return (
+                        <div key={r._id} className="eb-card p-5 space-y-3">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="space-y-0.5">
+                              {href ? (
+                                <Link
+                                  href={href}
+                                  className="text-sm font-bold text-indigo-700 hover:underline"
+                                >
+                                  {r.productName} →
+                                </Link>
+                              ) : (
+                                <div className="text-sm font-bold text-slate-900">
+                                  {r.productName}
+                                </div>
+                              )}
+                              <div className="text-[11px] text-slate-400">
+                                {r.orderNumber ? `Order #${r.orderNumber} • ` : ""}
+                                {formatDate(r.createdAt)}
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <div className="flex items-center gap-0.5 text-amber-400">
+                                {Array.from({ length: r.rating || 5 }).map((_, i) => (
+                                  <Star key={i} className="w-3.5 h-3.5 fill-amber-400" />
+                                ))}
+                              </div>
+                              <Badge
+                                variant="outline"
+                                className={
+                                  r.status === "Approved"
+                                    ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                    : r.status === "Rejected"
+                                    ? "bg-rose-50 text-rose-700 border-rose-200"
+                                    : "bg-amber-50 text-amber-700 border-amber-200"
+                                }
+                              >
+                                {r.status || "Pending"}
+                              </Badge>
+                            </div>
+                          </div>
+
+                          <p className="text-xs text-slate-700 leading-relaxed">{r.reviewText}</p>
+
+                          {Array.isArray(r.images) && r.images.length > 0 && (
+                            <div className="flex flex-wrap gap-2 pt-1">
+                              {r.images.map((url: string, idx: number) => (
+                                <a
+                                  key={idx}
+                                  href={url}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="w-16 h-16 rounded-xl overflow-hidden border border-slate-200 bg-slate-50 block hover:opacity-90"
+                                >
+                                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                                  <img
+                                    src={url}
+                                    alt="Review photo"
+                                    className="w-full h-full object-cover"
+                                  />
+                                </a>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })
                   )}
                 </div>
               )}

@@ -266,100 +266,106 @@ export default function ProductDetailPage() {
           </div>
         </div>
 
-        {/* Description & Reviews Tabs */}
-        <div className="eb-card p-6">
-          <Tabs defaultValue="desc" className="space-y-4">
-            <TabsList>
-              <TabsTrigger value="desc">Description</TabsTrigger>
-              <TabsTrigger value="reviews">Customer Reviews ({reviews.length})</TabsTrigger>
-            </TabsList>
+        {/* Description Section */}
+        <section className="eb-card p-5 sm:p-6 space-y-3">
+          <h2 className="text-base font-bold text-slate-900 pb-2.5 border-b border-slate-100">
+            Description
+          </h2>
+          <div className="text-sm text-slate-700 leading-relaxed whitespace-pre-wrap">
+            {product.description ||
+              product.shortDescription ||
+              "100% pure, authentic product sourced directly by Easy Bazar."}
+          </div>
+        </section>
 
-            <TabsContent value="desc">
-              <div className="text-sm text-slate-700 leading-relaxed whitespace-pre-wrap">
-                {product.description ||
-                  product.shortDescription ||
-                  "100% pure, authentic product sourced directly by Easy Bazar."}
-              </div>
-            </TabsContent>
+        {/* Customer Reviews Section (Always visible below Description) */}
+        <section className="eb-card p-5 sm:p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
+            <h2 className="text-base font-bold text-slate-900">
+              Customer Reviews ({reviews.length})
+            </h2>
+            <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-600">
+              <Star className="w-4 h-4 fill-amber-400 text-amber-400" /> {avgRating} / 5.0
+            </span>
+          </div>
 
-            <TabsContent value="reviews" className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="space-y-3">
-                {reviews.length === 0 ? (
-                  <p className="text-xs text-slate-500">No reviews yet. Be the first to review!</p>
-                ) : (
-                  reviews.map((r: any) => (
-                    <div key={r._id} className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70 space-y-1">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-slate-900">{r.reviewerName}</span>
-                        <span className="text-[11px] text-slate-400">{formatDate(r.createdAt)}</span>
-                      </div>
-                      <div className="flex gap-0.5 text-amber-400">
-                        {Array.from({ length: r.rating }).map((_, i) => (
-                          <Star key={i} className="w-3 h-3 fill-amber-400" />
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="space-y-3">
+              {reviews.length === 0 ? (
+                <p className="text-xs text-slate-500">No reviews yet. Be the first to review!</p>
+              ) : (
+                reviews.map((r: any) => (
+                  <div key={r._id} className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70 space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-slate-900">{r.reviewerName}</span>
+                      <span className="text-[11px] text-slate-400">{formatDate(r.createdAt)}</span>
+                    </div>
+                    <div className="flex gap-0.5 text-amber-400">
+                      {Array.from({ length: r.rating }).map((_, i) => (
+                        <Star key={i} className="w-3 h-3 fill-amber-400" />
+                      ))}
+                    </div>
+                    <p className="text-xs text-slate-700">{r.reviewText}</p>
+                    {Array.isArray(r.images) && r.images.length > 0 && (
+                      <div className="flex flex-wrap gap-2 pt-1.5">
+                        {r.images.map((imgUrl: string, idx: number) => (
+                          <a
+                            key={idx}
+                            href={imgUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="w-16 h-16 rounded-lg overflow-hidden border border-slate-200 bg-white block hover:opacity-90"
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={imgUrl}
+                              alt="Customer review photo"
+                              className="w-full h-full object-cover"
+                            />
+                          </a>
                         ))}
                       </div>
-                      <p className="text-xs text-slate-700">{r.reviewText}</p>
-                      {Array.isArray(r.images) && r.images.length > 0 && (
-                        <div className="flex flex-wrap gap-2 pt-1.5">
-                          {r.images.map((imgUrl: string, idx: number) => (
-                            <a
-                              key={idx}
-                              href={imgUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="w-16 h-16 rounded-lg overflow-hidden border border-slate-200 bg-white block hover:opacity-90"
-                            >
-                              {/* eslint-disable-next-line @next/next/no-img-element */}
-                              <img
-                                src={imgUrl}
-                                alt="Customer review photo"
-                                className="w-full h-full object-cover"
-                              />
-                            </a>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  ))
-                )}
-              </div>
+                    )}
+                  </div>
+                ))
+              )}
+            </div>
 
-              <form onSubmit={submitReview} className="space-y-3 p-4 rounded-xl bg-slate-50 border border-slate-200/70">
-                <div className="text-sm font-bold text-slate-900">Submit Your Review</div>
-                <div className="space-y-1">
-                  <Label>Your Rating (1–5)</Label>
-                  <Input
-                    type="number"
-                    min={1}
-                    max={5}
-                    value={reviewForm.rating}
-                    onChange={(e) => setReviewForm({ ...reviewForm, rating: Number(e.target.value) })}
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label>Your Name *</Label>
-                  <Input
-                    required
-                    value={reviewForm.reviewerName}
-                    onChange={(e) => setReviewForm({ ...reviewForm, reviewerName: e.target.value })}
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label>Your Review *</Label>
-                  <Textarea
-                    required
-                    rows={3}
-                    value={reviewForm.reviewText}
-                    onChange={(e) => setReviewForm({ ...reviewForm, reviewText: e.target.value })}
-                  />
-                </div>
-                <Button type="submit" size="sm">
-                  Submit Review
-                </Button>
-              </form>
-            </TabsContent>
-          </Tabs>
-        </div>
+            <form onSubmit={submitReview} className="space-y-3 p-4 rounded-xl bg-slate-50 border border-slate-200/70">
+              <div className="text-sm font-bold text-slate-900">Submit Your Review</div>
+              <div className="space-y-1">
+                <Label>Your Rating (1–5)</Label>
+                <Input
+                  type="number"
+                  min={1}
+                  max={5}
+                  value={reviewForm.rating}
+                  onChange={(e) => setReviewForm({ ...reviewForm, rating: Number(e.target.value) })}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label>Your Name *</Label>
+                <Input
+                  required
+                  value={reviewForm.reviewerName}
+                  onChange={(e) => setReviewForm({ ...reviewForm, reviewerName: e.target.value })}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label>Your Review *</Label>
+                <Textarea
+                  required
+                  rows={3}
+                  value={reviewForm.reviewText}
+                  onChange={(e) => setReviewForm({ ...reviewForm, reviewText: e.target.value })}
+                />
+              </div>
+              <Button type="submit" size="sm">
+                Submit Review
+              </Button>
+            </form>
+          </div>
+        </section>
 
         {/* Related Products */}
         {related.length > 0 && (

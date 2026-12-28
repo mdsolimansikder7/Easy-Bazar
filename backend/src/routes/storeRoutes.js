@@ -445,11 +445,9 @@ async function generateAiChatReply(aiCfg, storeContext, history, userMessage) {
 
   const recentHistory = (history || []).slice(-8);
 
-  // 1. Google Gemini
+  // 1. Google Gemini (with automatic fallback to gemini-3.5-flash-lite if legacy model 404s)
   if (provider.includes("Gemini")) {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-      model
-    )}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const candidateModels = [...new Set([model, "gemini-3.5-flash-lite", "gemini-3.5-flash"])];
     const contents = recentHistory.map((m) => ({
       role: m.sender === "customer" ? "user" : "model",
       parts: [{ text: m.text }],
@@ -457,20 +455,34 @@ async function generateAiChatReply(aiCfg, storeContext, history, userMessage) {
     if (!contents.length || contents[contents.length - 1].parts[0].text !== userMessage) {
       contents.push({ role: "user", parts: [{ text: userMessage }] });
     }
-    const r = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: systemPrompt }] },
-        contents,
-        generationConfig: { temperature, maxOutputTokens: maxTokens },
-      }),
-      signal: AbortSignal.timeout(9000),
-    });
-    const json = await r.json();
-    const text = json?.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (r.ok && text) return text.trim();
-    throw new Error(json?.error?.message || "Gemini API error");
+
+    let lastErr = "Gemini API error";
+    for (const mdl of candidateModels) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+        mdl
+      )}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const r = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          contents,
+          generationConfig: { temperature, maxOutputTokens: maxTokens },
+        }),
+        signal: AbortSignal.timeout(9000),
+      });
+      const json = await r.json();
+      const parts = json?.candidates?.[0]?.content?.parts || [];
+      const text = parts
+        .filter((p) => !p.thought && typeof p.text === "string")
+        .map((p) => p.text)
+        .join("")
+        .trim();
+      if (r.ok && text) return text;
+      lastErr = json?.error?.message || `Gemini HTTP ${r.status}`;
+      if (r.status !== 404 && r.status !== 400) break;
+    }
+    throw new Error(lastErr);
   }
 
   // 2. Anthropic Claude

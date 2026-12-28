@@ -40,7 +40,7 @@ const TABS = [
 ];
 
 const MODEL_PRESETS: Record<string, string[]> = {
-  "Google Gemini": ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash", "gemini-2.0-flash-lite"],
+  "Google Gemini": ["gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-2.5-flash-lite", "gemini-2.5-flash"],
   OpenAI: ["gpt-4o-mini", "gpt-4o", "gpt-4.1-mini"],
   "xAI Grok": ["grok-2", "grok-beta"],
   "Anthropic Claude": ["claude-3-5-haiku-latest", "claude-3-5-sonnet-latest"],

@@ -26,6 +26,7 @@ function PaymentSuccessContent() {
 
   const orderNo = searchParams.get("orderNo") || "";
   const gateway = searchParams.get("gateway") || "Online Payment";
+  const isAdvanceMode = searchParams.get("mode") === "delivery_advance";
 
   const [order, setOrder] = useState<any>(null);
   const [storeSettings, setStoreSettings] = useState<any>(() => getCachedBootstrapSync()?.settings);
@@ -90,12 +91,20 @@ function PaymentSuccessContent() {
               <div>
                 <div className="text-[11px] text-slate-400">Payment Status</div>
                 <div className="font-bold text-emerald-600 mt-0.5">
-                  {order.paymentStatus || "Paid"}
+                  {isAdvanceMode || order.paymentStatus === "Partial"
+                    ? "Advance Delivery Paid"
+                    : order.paymentStatus || "Paid"}
                 </div>
               </div>
               <div>
-                <div className="text-[11px] text-slate-400">Total Paid</div>
-                <div className="font-bold text-slate-900 mt-0.5">{formatBDT(order.total)}</div>
+                <div className="text-[11px] text-slate-400">
+                  {isAdvanceMode || order.paymentStatus === "Partial" ? "Paid Now / COD Due" : "Total Paid"}
+                </div>
+                <div className="font-bold text-slate-900 mt-0.5">
+                  {isAdvanceMode || order.paymentStatus === "Partial"
+                    ? `${formatBDT(order.paidAmount || order.deliveryCharge)} / ${formatBDT(order.due || 0)}`
+                    : formatBDT(order.total)}
+                </div>
               </div>
             </div>
 

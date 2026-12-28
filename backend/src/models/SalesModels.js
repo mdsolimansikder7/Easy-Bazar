@@ -50,7 +50,7 @@ const orderSchema = new mongoose.Schema(
     paymentMethod: { type: String, default: "Cash on Delivery (COD)" },
     paymentStatus: {
       type: String,
-      enum: ["Unpaid", "Paid", "Refunded"],
+      enum: ["Unpaid", "Partial", "Paid", "Refunded"],
       default: "Unpaid",
     },
     paidAmount: { type: Number, default: 0 },

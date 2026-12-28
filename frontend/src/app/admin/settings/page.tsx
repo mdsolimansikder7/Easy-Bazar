@@ -754,6 +754,33 @@ export default function SettingsPage() {
                 />
               </div>
 
+              <div className="flex items-center justify-between gap-4 p-4 rounded-xl border border-amber-200/80 bg-amber-50/40">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-semibold text-slate-900">
+                      Require Advance Delivery Charge for COD
+                    </span>
+                    <span
+                      className={cn(
+                        "px-2 py-0.5 rounded-full text-[10px] font-semibold border",
+                        section.codAdvanceDelivery
+                          ? "bg-amber-100 text-amber-800 border-amber-300"
+                          : "bg-slate-100 text-slate-500 border-slate-200"
+                      )}
+                    >
+                      {section.codAdvanceDelivery ? "Active" : "Off"}
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-slate-600 mt-0.5">
+                    অন করলে Cash on Delivery অর্ডার কনফার্ম করতে কাস্টমারকে আগে ডেলিভারি চার্জ অনলাইনে পেমেন্ট করতে হবে (বাকি টাকা ডেলিভারির সময়)। যেকোনো সময় On/Off করা যাবে।
+                  </div>
+                </div>
+                <Switch
+                  checked={!!section.codAdvanceDelivery}
+                  onCheckedChange={(v) => setField("codAdvanceDelivery", v)}
+                />
+              </div>
+
               <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl border border-slate-200/80 bg-slate-50/40">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">

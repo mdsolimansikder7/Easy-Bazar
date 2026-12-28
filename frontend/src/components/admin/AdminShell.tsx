@@ -177,8 +177,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
     }
   }, [loading, user, pathname, router]);
 
-  useEffect(() => {
-    if (!user) return;
+  const refreshBadges = () => {
     apiFetch("/api/overview/notifications")
       .then((d) => {
         setNotifications((d.items || []).slice(0, 5));
@@ -188,7 +187,30 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
     apiFetch("/api/overview/chats?tab=unread")
       .then((d) => setUnreadChats((d.conversations || []).length))
       .catch(() => {});
+  };
+
+  useEffect(() => {
+    if (!user) return;
+    refreshBadges();
   }, [user, pathname]);
+
+  useEffect(() => {
+    if (!user) return;
+    const onUpdated = () => refreshBadges();
+    window.addEventListener("eb-notifications-updated", onUpdated);
+    return () => window.removeEventListener("eb-notifications-updated", onUpdated);
+  }, [user]);
+
+  const handleHeaderMarkAllRead = async () => {
+    try {
+      await apiFetch("/api/overview/notifications/mark-all-read", { method: "PATCH" });
+      setUnreadCount(0);
+      setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+      window.dispatchEvent(new Event("eb-notifications-updated"));
+    } catch {
+      // ignore
+    }
+  };
 
   if (pathname === "/admin/login") {
     return <>{children}</>;
@@ -443,9 +465,20 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
               <DropdownMenuContent align="end" className="w-80">
                 <DropdownMenuLabel className="flex items-center justify-between">
                   <span>Notifications</span>
-                  <span className="text-[11px] font-medium text-indigo-600">
-                    {unreadCount} unread
-                  </span>
+                  {unreadCount > 0 ? (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleHeaderMarkAllRead();
+                      }}
+                      className="text-[11px] font-semibold text-indigo-600 hover:underline cursor-pointer"
+                    >
+                      Mark all read ({unreadCount})
+                    </button>
+                  ) : (
+                    <span className="text-[11px] font-medium text-slate-400">All read</span>
+                  )}
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 {notifications.length === 0 ? (

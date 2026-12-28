@@ -23,6 +23,7 @@ export default function CheckoutPage() {
   const [customerNote, setCustomerNote] = useState("");
   const [deliveryZone, setDeliveryZone] = useState("Inside Dhaka City");
   const [paymentMethod, setPaymentMethod] = useState("Cash on Delivery (COD)");
+  const [advanceGateway, setAdvanceGateway] = useState<"sslcommerz" | "aamarpay">("sslcommerz");
   const [couponInput, setCouponInput] = useState("");
   const [appliedCoupon, setAppliedCoupon] = useState<{ code: string; discount: number } | null>(null);
   const [agreed, setAgreed] = useState(true);
@@ -35,6 +36,7 @@ export default function CheckoutPage() {
       const codOn = b?.settings?.payments?.codEnabled !== false;
       const sslOn = !!b?.settings?.payments?.sslcommerzEnabled;
       const aamarOn = !!b?.settings?.payments?.aamarpayEnabled;
+      if (!sslOn && aamarOn) setAdvanceGateway("aamarpay");
       if (!codOn) {
         if (sslOn) setPaymentMethod("SSLCommerz Online Payment");
         else if (aamarOn) setPaymentMethod("aamarPay Online Payment");
@@ -91,6 +93,12 @@ export default function CheckoutPage() {
   const deliveryCharge = freeMin > 0 && subtotal >= freeMin ? 0 : baseFee;
   const discount = appliedCoupon?.discount || 0;
   const total = Math.max(0, subtotal + deliveryCharge - discount);
+  const sslOn = !!bootstrap?.settings?.payments?.sslcommerzEnabled;
+  const aamarOn = !!bootstrap?.settings?.payments?.aamarpayEnabled;
+  const codAdvanceRequired =
+    paymentMethod === "Cash on Delivery (COD)" &&
+    !!bootstrap?.settings?.payments?.codAdvanceDelivery &&
+    deliveryCharge > 0;
 
   const applyCoupon = async () => {
     if (!couponInput.trim()) return;
@@ -144,6 +152,41 @@ export default function CheckoutPage() {
         }
       } catch {
         // ignore
+      }
+
+      if (codAdvanceRequired) {
+        const chosenGw =
+          advanceGateway === "aamarpay" && aamarOn
+            ? "aamarpay"
+            : sslOn
+            ? "sslcommerz"
+            : aamarOn
+            ? "aamarpay"
+            : null;
+
+        if (!chosenGw) {
+          toast.error(
+            "Online payment gateway (SSLCommerz or aamarPay) must be enabled in Admin Integrations to collect advance delivery charge."
+          );
+          return;
+        }
+
+        const gw = await apiFetch<{ gatewayUrl: string }>(
+          `/api/store/payments/${chosenGw}/init`,
+          {
+            method: "POST",
+            body: JSON.stringify({
+              orderNumber: res.order.orderNumber,
+              frontendOrigin: window.location.origin,
+              mode: "delivery_advance",
+            }),
+          }
+        );
+        if (gw?.gatewayUrl) {
+          clearCart();
+          window.location.href = gw.gatewayUrl;
+          return;
+        }
       }
 
       if (paymentMethod === "SSLCommerz Online Payment") {
@@ -357,21 +400,72 @@ export default function CheckoutPage() {
             </div>
             <div className="grid grid-cols-1 gap-3">
               {bootstrap?.settings?.payments?.codEnabled !== false && (
-                <button
-                  type="button"
+                <div
                   onClick={() => setPaymentMethod("Cash on Delivery (COD)")}
                   className={cn(
-                    "p-4 rounded-xl border text-left transition-all cursor-pointer",
+                    "p-4 rounded-xl border text-left transition-all cursor-pointer space-y-2.5",
                     paymentMethod === "Cash on Delivery (COD)"
                       ? "border-indigo-500 bg-indigo-50/60 ring-1 ring-indigo-500/20"
                       : "border-slate-200 bg-white hover:bg-slate-50"
                   )}
                 >
-                  <div className="text-xs font-bold text-slate-900">Cash on Delivery (COD)</div>
-                  <div className="text-[11px] text-slate-600 mt-0.5">
-                    Pay cash when you receive the product at your doorstep.
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-slate-900">
+                        Cash on Delivery (COD)
+                      </span>
+                      {bootstrap?.settings?.payments?.codAdvanceDelivery && deliveryCharge > 0 && (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-800 border border-amber-200">
+                          Advance Delivery: {formatBDT(deliveryCharge)}
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-[11px] text-slate-600 mt-0.5">
+                      {bootstrap?.settings?.payments?.codAdvanceDelivery && deliveryCharge > 0
+                        ? `অর্ডার কনফার্ম করতে শুধু ডেলিভারি চার্জ (${formatBDT(
+                            deliveryCharge
+                          )}) আগে অনলাইনে পেমেন্ট করতে হবে। বাকি ${formatBDT(
+                            Math.max(0, total - deliveryCharge)
+                          )} ডেলিভারির সময় ক্যাশে দেবেন।`
+                        : "Pay cash when you receive the product at your doorstep."}
+                    </div>
                   </div>
-                </button>
+
+                  {codAdvanceRequired && sslOn && aamarOn && (
+                    <div
+                      className="pt-2 border-t border-indigo-200/60 flex flex-wrap items-center gap-2"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <span className="text-[11px] font-semibold text-slate-700">
+                        Pay delivery charge via:
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setAdvanceGateway("sslcommerz")}
+                        className={cn(
+                          "px-2.5 py-1 rounded-lg text-[11px] font-semibold border cursor-pointer",
+                          advanceGateway === "sslcommerz"
+                            ? "bg-indigo-600 text-white border-indigo-600"
+                            : "bg-white text-slate-700 border-slate-200"
+                        )}
+                      >
+                        SSLCommerz
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setAdvanceGateway("aamarpay")}
+                        className={cn(
+                          "px-2.5 py-1 rounded-lg text-[11px] font-semibold border cursor-pointer",
+                          advanceGateway === "aamarpay"
+                            ? "bg-indigo-600 text-white border-indigo-600"
+                            : "bg-white text-slate-700 border-slate-200"
+                        )}
+                      >
+                        aamarPay
+                      </button>
+                    </div>
+                  )}
+                </div>
               )}
 
               {bootstrap?.settings?.payments?.sslcommerzEnabled && (
@@ -547,7 +641,11 @@ export default function CheckoutPage() {
           </label>
 
           <Button type="submit" size="lg" className="w-full" disabled={submitting || !items.length}>
-            {submitting ? "Placing Order..." : `Place Order · ${formatBDT(total)}`}
+            {submitting
+              ? "Processing..."
+              : codAdvanceRequired
+              ? `Pay Delivery Charge (${formatBDT(deliveryCharge)}) & Confirm COD`
+              : `Place Order · ${formatBDT(total)}`}
           </Button>
 
           <div className="text-center">

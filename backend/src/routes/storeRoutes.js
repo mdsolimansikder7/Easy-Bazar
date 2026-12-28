@@ -807,9 +807,15 @@ router.put("/customer/profile", async (req, res) => {
 // ==================== SSLCOMMERZ v4 PAYMENT GATEWAY ====================
 router.post("/payments/sslcommerz/init", async (req, res) => {
   try {
-    const { orderNumber, frontendOrigin } = req.body;
+    const { orderNumber, frontendOrigin, mode = "full" } = req.body;
     const order = await Order.findOne({ orderNumber }).lean();
     if (!order) return res.status(404).json({ error: "Order not found" });
+
+    const isAdvance = mode === "delivery_advance";
+    const chargeAmount = isAdvance ? Number(order.deliveryCharge || 0) : Number(order.total || 0);
+    if (chargeAmount <= 0) {
+      return res.status(400).json({ error: "Invalid payable amount." });
+    }
 
     const integrations = await IntegrationSettings.findOne({ key: "singleton" }).lean();
     const payCfg = integrations?.payments || {};
@@ -839,12 +845,12 @@ router.post("/payments/sslcommerz/init", async (req, res) => {
     const form = new URLSearchParams({
       store_id: payCfg.storeId.trim(),
       store_passwd: payCfg.storePassword.trim(),
-      total_amount: String(order.total || 0),
+      total_amount: String(chargeAmount),
       currency: "BDT",
-      tran_id: order.orderNumber,
+      tran_id: isAdvance ? `${order.orderNumber}-DEL` : order.orderNumber,
       success_url: `${cleanBackend}/api/store/payments/sslcommerz/success/${encodeURIComponent(
         order.orderNumber
-      )}?redirect=${encodeURIComponent(cleanFrontend)}`,
+      )}?redirect=${encodeURIComponent(cleanFrontend)}&mode=${encodeURIComponent(mode)}`,
       fail_url: `${cleanBackend}/api/store/payments/sslcommerz/fail/${encodeURIComponent(
         order.orderNumber
       )}?redirect=${encodeURIComponent(cleanFrontend)}`,
@@ -853,7 +859,7 @@ router.post("/payments/sslcommerz/init", async (req, res) => {
       )}?redirect=${encodeURIComponent(cleanFrontend)}`,
       ipn_url: `${cleanBackend}/api/store/payments/sslcommerz/success/${encodeURIComponent(
         order.orderNumber
-      )}`,
+      )}?mode=${encodeURIComponent(mode)}`,
       shipping_method: "Courier",
       product_name: (order.items || []).map((i) => i.name).join(", ").slice(0, 200) || "Easy Bazar Order",
       product_category: "Ecommerce",
@@ -892,30 +898,46 @@ router.post("/payments/sslcommerz/init", async (req, res) => {
 
 router.all("/payments/sslcommerz/success/:orderNumber", async (req, res) => {
   const { orderNumber } = req.params;
+  const mode = String(req.query.mode || "full");
+  const isAdvance = mode === "delivery_advance";
   const redirectBase =
     req.query.redirect ||
     (process.env.FRONTEND_URL || "http://localhost:3000").split(",")[0].trim();
 
   const order = await Order.findOne({ orderNumber });
   if (order) {
-    order.paymentStatus = "Paid";
-    order.paidAmount = order.total;
-    order.due = 0;
-    if (order.status === "Pending") order.status = "Confirmed";
-    order.statusHistory.push({
-      status: order.status,
-      note: `SSLCommerz online payment received (৳${order.total})`,
-      changedBy: "SSLCommerz",
-      at: new Date(),
-    });
+    if (isAdvance) {
+      const adv = Number(order.deliveryCharge || 0);
+      order.paymentStatus = "Partial";
+      order.paidAmount = adv;
+      order.due = Math.max(0, Number(order.total || 0) - adv);
+      if (order.status === "Pending") order.status = "Confirmed";
+      order.statusHistory.push({
+        status: order.status,
+        note: `COD Advance Delivery Charge (৳${adv}) paid via SSLCommerz — Due on delivery: ৳${order.due}`,
+        changedBy: "SSLCommerz",
+        at: new Date(),
+      });
+    } else {
+      order.paymentStatus = "Paid";
+      order.paidAmount = order.total;
+      order.due = 0;
+      if (order.status === "Pending") order.status = "Confirmed";
+      order.statusHistory.push({
+        status: order.status,
+        note: `SSLCommerz online payment received (৳${order.total})`,
+        changedBy: "SSLCommerz",
+        at: new Date(),
+      });
+    }
     await order.save();
   }
 
   return res.redirect(
     302,
-    `${String(redirectBase).replace(/\/$/, "")}/payment/success?gateway=sslcommerz&orderNo=${encodeURIComponent(
-      orderNumber
-    )}`
+    `${String(redirectBase).replace(/\/$/, "")}/payment/success?gateway=sslcommerz&mode=${encodeURIComponent(
+      mode
+    )}&orderNo=${encodeURIComponent(orderNumber)}`
   );
 });
 
@@ -948,9 +970,15 @@ router.all("/payments/sslcommerz/cancel/:orderNumber", async (req, res) => {
 // ==================== AAMARPAY PAYMENT GATEWAY ====================
 router.post("/payments/aamarpay/init", async (req, res) => {
   try {
-    const { orderNumber, frontendOrigin } = req.body;
+    const { orderNumber, frontendOrigin, mode = "full" } = req.body;
     const order = await Order.findOne({ orderNumber }).lean();
     if (!order) return res.status(404).json({ error: "Order not found" });
+
+    const isAdvance = mode === "delivery_advance";
+    const chargeAmount = isAdvance ? Number(order.deliveryCharge || 0) : Number(order.total || 0);
+    if (chargeAmount <= 0) {
+      return res.status(400).json({ error: "Invalid payable amount." });
+    }
 
     const integrations = await IntegrationSettings.findOne({ key: "singleton" }).lean();
     const payCfg = integrations?.payments || {};
@@ -977,14 +1005,15 @@ router.post("/payments/aamarpay/init", async (req, res) => {
     const payload = {
       store_id: payCfg.aamarpayStoreId.trim(),
       signature_key: payCfg.aamarpaySignatureKey.trim(),
-      tran_id: `${order.orderNumber}-${Date.now().toString().slice(-4)}`,
-      amount: String(order.total || 0),
+      tran_id: `${order.orderNumber}-${isAdvance ? "DEL-" : ""}${Date.now().toString().slice(-4)}`,
+      amount: String(chargeAmount),
       currency: "BDT",
-      desc:
-        (order.items || [])
-          .map((i) => i.name)
-          .join(", ")
-          .slice(0, 180) || "Easy Bazar Order",
+      desc: isAdvance
+        ? `Advance Delivery Charge for Order ${order.orderNumber}`
+        : (order.items || [])
+            .map((i) => i.name)
+            .join(", ")
+            .slice(0, 180) || "Easy Bazar Order",
       cus_name: order.customerName || "Customer",
       cus_email: "customer@easybazar.com",
       cus_add1: order.deliveryAddress || "Dhaka",
@@ -996,7 +1025,7 @@ router.post("/payments/aamarpay/init", async (req, res) => {
       cus_phone: order.customerPhone || "01700000000",
       success_url: `${cleanBackend}/api/store/payments/aamarpay/success/${encodeURIComponent(
         order.orderNumber
-      )}?redirect=${encodeURIComponent(cleanFrontend)}`,
+      )}?redirect=${encodeURIComponent(cleanFrontend)}&mode=${encodeURIComponent(mode)}`,
       fail_url: `${cleanBackend}/api/store/payments/aamarpay/fail/${encodeURIComponent(
         order.orderNumber
       )}?redirect=${encodeURIComponent(cleanFrontend)}`,
@@ -1056,30 +1085,46 @@ router.post("/payments/aamarpay/init", async (req, res) => {
 
 router.all("/payments/aamarpay/success/:orderNumber", async (req, res) => {
   const { orderNumber } = req.params;
+  const mode = String(req.query.mode || "full");
+  const isAdvance = mode === "delivery_advance";
   const redirectBase =
     req.query.redirect ||
     (process.env.FRONTEND_URL || "http://localhost:3000").split(",")[0].trim();
 
   const order = await Order.findOne({ orderNumber });
   if (order) {
-    order.paymentStatus = "Paid";
-    order.paidAmount = order.total;
-    order.due = 0;
-    if (order.status === "Pending") order.status = "Confirmed";
-    order.statusHistory.push({
-      status: order.status,
-      note: `aamarPay online payment received (৳${order.total})`,
-      changedBy: "aamarPay",
-      at: new Date(),
-    });
+    if (isAdvance) {
+      const adv = Number(order.deliveryCharge || 0);
+      order.paymentStatus = "Partial";
+      order.paidAmount = adv;
+      order.due = Math.max(0, Number(order.total || 0) - adv);
+      if (order.status === "Pending") order.status = "Confirmed";
+      order.statusHistory.push({
+        status: order.status,
+        note: `COD Advance Delivery Charge (৳${adv}) paid via aamarPay — Due on delivery: ৳${order.due}`,
+        changedBy: "aamarPay",
+        at: new Date(),
+      });
+    } else {
+      order.paymentStatus = "Paid";
+      order.paidAmount = order.total;
+      order.due = 0;
+      if (order.status === "Pending") order.status = "Confirmed";
+      order.statusHistory.push({
+        status: order.status,
+        note: `aamarPay online payment received (৳${order.total})`,
+        changedBy: "aamarPay",
+        at: new Date(),
+      });
+    }
     await order.save();
   }
 
   return res.redirect(
     302,
-    `${String(redirectBase).replace(/\/$/, "")}/payment/success?gateway=aamarpay&orderNo=${encodeURIComponent(
-      orderNumber
-    )}`
+    `${String(redirectBase).replace(/\/$/, "")}/payment/success?gateway=aamarpay&mode=${encodeURIComponent(
+      mode
+    )}&orderNo=${encodeURIComponent(orderNumber)}`
   );
 });
 

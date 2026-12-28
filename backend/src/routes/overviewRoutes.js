@@ -262,8 +262,8 @@ router.get("/notifications", async (req, res) => {
 });
 
 router.patch("/notifications/mark-all-read", async (req, res) => {
-  await Notification.updateMany({ read: false }, { read: true });
-  return res.json({ ok: true });
+  await Notification.updateMany({ read: { $ne: true } }, { $set: { read: true } });
+  return res.json({ ok: true, unreadCount: 0 });
 });
 
 router.patch("/notifications/:id/read", async (req, res) => {

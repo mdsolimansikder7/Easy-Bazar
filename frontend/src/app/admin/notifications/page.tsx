@@ -16,11 +16,27 @@ export default function NotificationsPage() {
 
   useEffect(() => {
     load(filter);
+    const onSync = () => load(filter);
+    window.addEventListener("eb-notifications-updated", onSync);
+    return () => window.removeEventListener("eb-notifications-updated", onSync);
   }, [filter]);
 
   const markAllRead = async () => {
     await apiFetch("/api/overview/notifications/mark-all-read", { method: "PATCH" });
+    setData((prev: any) => ({
+      ...prev,
+      unreadCount: 0,
+      items: (prev.items || []).map((n: any) => ({ ...n, read: true })),
+    }));
+    window.dispatchEvent(new Event("eb-notifications-updated"));
     toast.success("All notifications marked as read");
+    load(filter);
+  };
+
+  const markOneRead = async (n: any) => {
+    if (n.read) return;
+    await apiFetch(`/api/overview/notifications/${n._id}/read`, { method: "PATCH" });
+    window.dispatchEvent(new Event("eb-notifications-updated"));
     load(filter);
   };
 
@@ -52,7 +68,11 @@ export default function NotificationsPage() {
 
       <div className="space-y-2.5">
         {data.items.map((n: any) => (
-          <Card key={n._id} className="">
+          <Card
+            key={n._id}
+            onClick={() => markOneRead(n)}
+            className={!n.read ? "border-indigo-200 bg-indigo-50/20 cursor-pointer" : ""}
+          >
             <CardContent className="p-4 flex items-start justify-between gap-4">
               <div className="space-y-1">
                 <div className="flex items-center gap-2">

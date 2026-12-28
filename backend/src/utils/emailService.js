@@ -1,9 +1,16 @@
 import nodemailer from "nodemailer";
+import PDFDocument from "pdfkit";
 import { IntegrationSettings, SiteSettings } from "../models/SystemModels.js";
+import { LOGO_PNG_BUFFER } from "./logoPng.js";
 
 function formatBDT(amount) {
   const n = Number(amount || 0);
   return `৳${n.toLocaleString("en-IN")}`;
+}
+
+function formatPdfTk(amount) {
+  const n = Number(amount || 0);
+  return `Tk ${n.toLocaleString("en-IN")}`;
 }
 
 function escapeHtml(str) {
@@ -12,6 +19,11 @@ function escapeHtml(str) {
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
+}
+
+function toAsciiSafe(str, fallback = "") {
+  const clean = String(str ?? "").replace(/[^\x20-\x7E]/g, " ").replace(/\s+/g, " ").trim();
+  return clean || fallback;
 }
 
 async function getSmtpConfig() {
@@ -59,6 +71,243 @@ export async function verifySmtpConnection() {
   const transporter = createTransporter(smtp);
   await transporter.verify();
   return { ok: true, host: smtp.host, user: smtp.user };
+}
+
+/**
+ * Generates a real 1-page branded PDF Invoice Buffer (opens natively in Gmail PDF viewer & avoids .html spam flags).
+ */
+export function buildInvoicePdfBuffer(order, settings) {
+  return new Promise((resolve, reject) => {
+    try {
+      const doc = new PDFDocument({ size: "A5", margin: 28 });
+      const chunks = [];
+      doc.on("data", (c) => chunks.push(c));
+      doc.on("end", () => resolve(Buffer.concat(chunks)));
+      doc.on("error", reject);
+
+      const siteName = toAsciiSafe(settings?.general?.siteName, "Easy Bazar");
+      const helpline = toAsciiSafe(
+        settings?.storeInfo?.phone || settings?.footer?.phone,
+        "+880 1711-000000"
+      );
+      const storeAddress = toAsciiSafe(
+        settings?.storeInfo?.address || settings?.footer?.address,
+        "Dhanmondi, Dhaka, Bangladesh"
+      );
+
+      const totalAmount = Number(order.total || 0);
+      const statusLower = String(order.paymentStatus || "").toLowerCase();
+      const isFullPaid = statusLower === "paid";
+      const isPartial = statusLower === "partial";
+      const paidNow = isFullPaid
+        ? totalAmount
+        : Math.min(totalAmount, Math.max(0, Number(order.paidAmount || 0)));
+      const dueAmount = isFullPaid ? 0 : Math.max(0, totalAmount - paidNow);
+
+      const badgeText = isPartial
+        ? "COD - ADVANCE PAID"
+        : isFullPaid
+        ? "ONLINE - PAID"
+        : "CASH ON DELIVERY";
+
+      const orderDate = new Date(order.createdAt || Date.now()).toLocaleDateString("en-US", {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+      });
+
+      const pageW = doc.page.width;
+      const contentW = pageW - 56;
+      const left = 28;
+      let y = 24;
+
+      // Outer Card Border
+      doc.roundedRect(left, y, contentW, doc.page.height - 48, 12).strokeColor("#CBD5E1").lineWidth(1).stroke();
+
+      // Top Dark Header Bar
+      doc.save();
+      doc.roundedRect(left, y, contentW, 44, 12).fill("#0E1525");
+      doc.rect(left, y + 30, contentW, 14).fill("#0E1525");
+      doc.fillColor("#CBD5E1").font("Helvetica-Bold").fontSize(8.5).text("OFFICIAL INVOICE / RECEIPT", left + 16, y + 17);
+
+      // White status pill on right
+      const pillW = 112;
+      doc.roundedRect(left + contentW - pillW - 14, y + 11, pillW, 22, 5).fill("#FFFFFF");
+      doc
+        .fillColor("#0E1525")
+        .font("Helvetica-Bold")
+        .fontSize(7.5)
+        .text(badgeText, left + contentW - pillW - 14, y + 18, { width: pillW, align: "center" });
+      doc.restore();
+
+      y += 58;
+
+      // Brand Row + Real Easy Bazar Logo + Order Number
+      doc.image(LOGO_PNG_BUFFER, left + 16, y, { width: 30, height: 30 });
+
+      doc.fillColor("#0F172A").font("Helvetica-Bold").fontSize(13).text(siteName, left + 54, y + 1);
+      doc.fillColor("#64748B").font("Helvetica").fontSize(8.5).text(`Helpline: ${helpline}`, left + 54, y + 17);
+
+      doc
+        .fillColor("#64748B")
+        .font("Helvetica-Bold")
+        .fontSize(7.5)
+        .text("ORDER", left + contentW - 130, y, { width: 114, align: "right" });
+      doc
+        .fillColor("#4F46E5")
+        .font("Helvetica-Bold")
+        .fontSize(11)
+        .text(`#${toAsciiSafe(order.orderNumber, "EB")}`, left + contentW - 130, y + 10, {
+          width: 114,
+          align: "right",
+        });
+      doc
+        .fillColor("#64748B")
+        .font("Helvetica")
+        .fontSize(8)
+        .text(orderDate, left + contentW - 130, y + 23, { width: 114, align: "right" });
+
+      y += 42;
+      doc.moveTo(left + 16, y).lineTo(left + contentW - 16, y).strokeColor("#E2E8F0").lineWidth(0.8).stroke();
+      y += 12;
+
+      // Customer / Delivery To Box
+      doc.roundedRect(left + 16, y, contentW - 32, 62, 8).fillAndStroke("#F8FAFC", "#E2E8F0");
+      doc
+        .fillColor("#64748B")
+        .font("Helvetica-Bold")
+        .fontSize(7.5)
+        .text("CUSTOMER / DELIVERY TO", left + 26, y + 9);
+      doc
+        .fillColor("#0F172A")
+        .font("Helvetica-Bold")
+        .fontSize(10)
+        .text(toAsciiSafe(order.customerName, "Valued Customer"), left + 26, y + 21);
+      doc
+        .fillColor("#475569")
+        .font("Helvetica")
+        .fontSize(8.5)
+        .text(
+          `Mobile: ${toAsciiSafe(order.customerPhone, "-")}${
+            order.customerEmail ? `  |  ${toAsciiSafe(order.customerEmail)}` : ""
+          }`,
+          left + 26,
+          y + 35
+        );
+      doc
+        .fillColor("#475569")
+        .font("Helvetica")
+        .fontSize(8.5)
+        .text(
+          `${toAsciiSafe(order.deliveryAddress, "Bangladesh")} (${toAsciiSafe(
+            order.deliveryZone,
+            ""
+          )})`,
+          left + 26,
+          y + 47,
+          { width: contentW - 52, lineBreak: false, ellipsis: true }
+        );
+
+      y += 74;
+
+      // Items List Header
+      doc.fillColor("#64748B").font("Helvetica-Bold").fontSize(8).text("ORDERED ITEMS", left + 16, y);
+      doc
+        .fillColor("#64748B")
+        .font("Helvetica-Bold")
+        .fontSize(8)
+        .text("AMOUNT", left + contentW - 106, y, { width: 90, align: "right" });
+      y += 14;
+      doc.moveTo(left + 16, y).lineTo(left + contentW - 16, y).strokeColor("#E2E8F0").lineWidth(0.8).stroke();
+      y += 8;
+
+      const items = (order.items || []).slice(0, 8);
+      for (const it of items) {
+        const lineName = `${Number(it.qty || 1)}x ${toAsciiSafe(it.name, "Product")}${
+          it.variant ? ` (${toAsciiSafe(it.variant)})` : ""
+        }`;
+        const lineAmt = formatPdfTk(it.subtotal || Number(it.qty || 1) * Number(it.unitPrice || 0));
+        doc
+          .fillColor("#1E293B")
+          .font("Helvetica-Bold")
+          .fontSize(9)
+          .text(lineName, left + 16, y, { width: contentW - 120, lineBreak: false, ellipsis: true });
+        doc
+          .fillColor("#0F172A")
+          .font("Helvetica-Bold")
+          .fontSize(9)
+          .text(lineAmt, left + contentW - 106, y, { width: 90, align: "right" });
+        y += 17;
+      }
+
+      y += 6;
+
+      // Totals Summary Box
+      const hasDiscount = Number(order.discount || 0) > 0;
+      const boxH = hasDiscount ? 108 : 94;
+      doc.roundedRect(left + 16, y, contentW - 32, boxH, 9).lineWidth(1.2).strokeColor("#0F172A").stroke();
+
+      let ty = y + 10;
+      const drawRow = (label, val, color = "#475569", bold = false, size = 9) => {
+        doc
+          .fillColor(color)
+          .font(bold ? "Helvetica-Bold" : "Helvetica")
+          .fontSize(size)
+          .text(label, left + 26, ty);
+        doc
+          .fillColor(color)
+          .font("Helvetica-Bold")
+          .fontSize(size)
+          .text(val, left + contentW - 126, ty, { width: 100, align: "right" });
+        ty += 15;
+      };
+
+      drawRow("Product Price", formatPdfTk(order.subtotal));
+      drawRow(
+        "Delivery Charge",
+        Number(order.deliveryCharge || 0) === 0 ? "FREE" : formatPdfTk(order.deliveryCharge)
+      );
+      if (hasDiscount) {
+        drawRow("Discount", `-${formatPdfTk(order.discount)}`, "#E11D48", true);
+      }
+
+      doc.moveTo(left + 26, ty - 2).lineTo(left + contentW - 26, ty - 2).strokeColor("#E2E8F0").lineWidth(0.8).stroke();
+      ty += 3;
+      drawRow("Total Order Bill", formatPdfTk(totalAmount), "#0F172A", true, 9.5);
+      drawRow("Paid Amount", formatPdfTk(paidNow), "#047857", true, 9);
+
+      doc.moveTo(left + 26, ty - 1).lineTo(left + contentW - 26, ty - 1).strokeColor("#CBD5E1").lineWidth(0.8).stroke();
+      ty += 4;
+      if (dueAmount > 0) {
+        drawRow("DUE ON DELIVERY (COD)", formatPdfTk(dueAmount), "#B45309", true, 10.5);
+      } else {
+        drawRow("AMOUNT DUE", "Tk 0 (NO DUE)", "#047857", true, 10);
+      }
+
+      // Footer
+      const fy = doc.page.height - 54;
+      doc
+        .fillColor("#64748B")
+        .font("Helvetica")
+        .fontSize(8)
+        .text(`${siteName}  •  ${storeAddress}`, left + 16, fy, {
+          width: contentW - 32,
+          align: "center",
+        });
+      doc
+        .fillColor("#94A3B8")
+        .font("Helvetica")
+        .fontSize(7.5)
+        .text("Thank you for shopping with Easy Bazar!", left + 16, fy + 12, {
+          width: contentW - 32,
+          align: "center",
+        });
+
+      doc.end();
+    } catch (err) {
+      reject(err);
+    }
+  });
 }
 
 export function buildInvoiceHtml(order, settings, frontendBase) {
@@ -119,7 +368,7 @@ export function buildInvoiceHtml(order, settings, frontendBase) {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>Invoice #${escapeHtml(order.orderNumber)} — ${escapeHtml(siteName)}</title>
+  <title>Order Confirmed #${escapeHtml(order.orderNumber)} — ${escapeHtml(siteName)}</title>
 </head>
 <body style="margin:0;padding:24px 12px;background:#f1f5f9;font-family:'Segoe UI',Arial,sans-serif;color:#0f172a;">
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:18px;border:1px solid #e2e8f0;overflow:hidden;">
@@ -127,13 +376,16 @@ export function buildInvoiceHtml(order, settings, frontendBase) {
       <td style="background:#0E1525;padding:18px 24px;color:#ffffff;">
         <table width="100%" cellspacing="0" cellpadding="0">
           <tr>
-            <td>
-              <div style="font-size:11px;font-weight:700;letter-spacing:0.08em;color:#94a3b8;text-transform:uppercase;">Order Confirmed • Invoice</div>
-              <div style="font-size:20px;font-weight:800;color:#ffffff;margin-top:3px;">${escapeHtml(
+            <td width="48" valign="middle" style="padding-right:12px;">
+              <img src="cid:eblogo" alt="${escapeHtml(siteName)}" width="42" height="42" style="display:block;border-radius:10px;border:0;" />
+            </td>
+            <td valign="middle">
+              <div style="font-size:10.5px;font-weight:700;letter-spacing:0.08em;color:#94a3b8;text-transform:uppercase;">Order Confirmed • Invoice</div>
+              <div style="font-size:19px;font-weight:800;color:#ffffff;margin-top:2px;">${escapeHtml(
                 siteName
               )}</div>
             </td>
-            <td align="right">
+            <td align="right" valign="middle">
               <span style="display:inline-block;background:#ffffff;color:#0E1525;font-size:11px;font-weight:800;padding:5px 11px;border-radius:8px;letter-spacing:0.04em;">
                 ${escapeHtml(badgeText)}
               </span>
@@ -146,20 +398,20 @@ export function buildInvoiceHtml(order, settings, frontendBase) {
     <tr>
       <td style="padding:24px;">
         <p style="margin:0 0 6px;font-size:15px;font-weight:700;color:#0f172a;">
-          Assalamu Alaikum / Hello ${escapeHtml(order.customerName || "Valued Customer")},
+          Hello ${escapeHtml(order.customerName || "Valued Customer")},
         </p>
         <p style="margin:0 0 18px;font-size:13px;color:#475569;line-height:1.55;">
-          Thank you for your order at <strong>${escapeHtml(
+          Thank you for shopping at <strong>${escapeHtml(
             siteName
           )}</strong>! Your order <strong>#${escapeHtml(
     order.orderNumber
-  )}</strong> has been received and confirmed. Your official invoice is included below.
+  )}</strong> is confirmed. We have also attached your official <strong>PDF Invoice</strong> to this email.
         </p>
 
         <table width="100%" cellspacing="0" cellpadding="0" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:14px;margin-bottom:18px;">
           <tr>
             <td style="font-size:12px;color:#475569;line-height:1.6;">
-              <strong style="color:#0f172a;text-transform:uppercase;font-size:10.5px;letter-spacing:0.05em;">Invoice &amp; Delivery Details</strong><br/>
+              <strong style="color:#0f172a;text-transform:uppercase;font-size:10.5px;letter-spacing:0.05em;">Delivery Details</strong><br/>
               <strong>Order ID:</strong> <span style="color:#4F46E5;font-weight:700;">#${escapeHtml(
                 order.orderNumber
               )}</span> &nbsp;•&nbsp; <strong>Date:</strong> ${escapeHtml(orderDate)}<br/>
@@ -237,7 +489,7 @@ export function buildInvoiceHtml(order, settings, frontendBase) {
 
         <div style="text-align:center;margin:22px 0 8px;">
           <a href="${trackUrl}" style="display:inline-block;background:#4F46E5;color:#ffffff;text-decoration:none;font-size:13px;font-weight:700;padding:11px 24px;border-radius:10px;">
-            Track Order #${escapeHtml(order.orderNumber)} →
+            Track Order #${escapeHtml(order.orderNumber)}
           </a>
         </div>
       </td>
@@ -275,24 +527,51 @@ export async function sendOrderConfirmationEmail(order) {
       .trim()
       .replace(/\/$/, "");
 
-    const html = buildInvoiceHtml(order, settings, frontendBase);
+    const [html, pdfBuffer] = await Promise.all([
+      Promise.resolve(buildInvoiceHtml(order, settings, frontendBase)),
+      buildInvoicePdfBuffer(order, settings),
+    ]);
+
+    const totalAmount = Number(order.total || 0);
+    const statusLower = String(order.paymentStatus || "").toLowerCase();
+    const isFullPaid = statusLower === "paid";
+    const paidNow = isFullPaid ? totalAmount : Number(order.paidAmount || 0);
+    const dueAmount = isFullPaid ? 0 : Math.max(0, totalAmount - paidNow);
+
+    const textSummary = [
+      `Hello ${order.customerName || "Customer"},`,
+      `Thank you for your order at ${siteName}!`,
+      `Order ID: #${order.orderNumber}`,
+      `Total Bill: Tk ${totalAmount} | Paid: Tk ${paidNow} | Due on Delivery: Tk ${dueAmount}`,
+      `Track your order: ${frontendBase}/track/order?orderNo=${encodeURIComponent(order.orderNumber)}`,
+    ].join("\n");
+
     const transporter = createTransporter(smtp);
 
     await transporter.sendMail({
       from: `"${smtp.fromName || siteName}" <${smtp.fromEmail || smtp.user}>`,
+      replyTo: smtp.fromEmail || smtp.user,
       to: recipient,
-      subject: `Order Confirmed #${order.orderNumber} — Invoice from ${siteName}`,
+      subject: `Order Confirmed #${order.orderNumber} - ${siteName}`,
+      text: textSummary,
       html,
       attachments: [
         {
-          filename: `Invoice-${order.orderNumber}.html`,
-          content: html,
-          contentType: "text/html; charset=utf-8",
+          filename: "logo.png",
+          content: LOGO_PNG_BUFFER,
+          cid: "eblogo",
+          contentDisposition: "inline",
+          contentType: "image/png",
+        },
+        {
+          filename: `Invoice-${order.orderNumber}.pdf`,
+          content: pdfBuffer,
+          contentType: "application/pdf",
         },
       ],
     });
 
-    console.log(`[Email] Sent order confirmation & invoice for ${order.orderNumber} to ${recipient}`);
+    console.log(`[Email] Sent order confirmation & PDF invoice for ${order.orderNumber} to ${recipient}`);
     return { sent: true };
   } catch (err) {
     console.error(`[Email Error] Failed sending invoice for ${order?.orderNumber}:`, err.message);

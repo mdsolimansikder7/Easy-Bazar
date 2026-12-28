@@ -951,35 +951,42 @@ router.all("/payments/sslcommerz/success/:orderNumber", async (req, res) => {
     req.query.redirect ||
     (process.env.FRONTEND_URL || "http://localhost:3000").split(",")[0].trim();
 
-  const order = await Order.findOne({ orderNumber });
-  if (order) {
-    if (isAdvance) {
-      const adv = Number(order.deliveryCharge || 0);
-      order.paymentStatus = "Partial";
-      order.paidAmount = adv;
-      order.due = Math.max(0, Number(order.total || 0) - adv);
-      if (order.status === "Pending") order.status = "Confirmed";
-      order.statusHistory.push({
-        status: order.status,
-        note: `COD Advance Delivery Charge (৳${adv}) paid via SSLCommerz — Due on delivery: ৳${order.due}`,
-        changedBy: "SSLCommerz",
-        at: new Date(),
-      });
-    } else {
-      order.paymentStatus = "Paid";
-      order.paidAmount = order.total;
-      order.due = 0;
-      if (order.status === "Pending") order.status = "Confirmed";
-      order.statusHistory.push({
-        status: order.status,
-        note: `SSLCommerz online payment received (৳${order.total})`,
-        changedBy: "SSLCommerz",
-        at: new Date(),
-      });
-    }
-    await order.save();
-    if (order.customerEmail) {
-      await sendOrderConfirmationEmail(order);
+  // Atomically transition ONLY ONCE from "Unpaid" so parallel success_url + ipn_url never duplicate timeline or email
+  const existing = await Order.findOne({ orderNumber }).lean();
+  if (existing && existing.paymentStatus === "Unpaid") {
+    const adv = Number(existing.deliveryCharge || 0);
+    const total = Number(existing.total || 0);
+    const nextStatus = existing.status === "Pending" ? "Confirmed" : existing.status;
+    const historyNote = isAdvance
+      ? `COD Advance Delivery Charge (৳${adv}) paid via SSLCommerz — Due on delivery: ৳${Math.max(
+          0,
+          total - adv
+        )}`
+      : `SSLCommerz online payment received (৳${total})`;
+
+    const updatedOrder = await Order.findOneAndUpdate(
+      { orderNumber, paymentStatus: "Unpaid" },
+      {
+        $set: {
+          paymentStatus: isAdvance ? "Partial" : "Paid",
+          paidAmount: isAdvance ? adv : total,
+          due: isAdvance ? Math.max(0, total - adv) : 0,
+          status: nextStatus,
+        },
+        $push: {
+          statusHistory: {
+            status: nextStatus,
+            note: historyNote,
+            changedBy: "SSLCommerz",
+            at: new Date(),
+          },
+        },
+      },
+      { new: true }
+    ).lean();
+
+    if (updatedOrder && updatedOrder.customerEmail) {
+      await sendOrderConfirmationEmail(updatedOrder);
     }
   }
 
@@ -1141,35 +1148,41 @@ router.all("/payments/aamarpay/success/:orderNumber", async (req, res) => {
     req.query.redirect ||
     (process.env.FRONTEND_URL || "http://localhost:3000").split(",")[0].trim();
 
-  const order = await Order.findOne({ orderNumber });
-  if (order) {
-    if (isAdvance) {
-      const adv = Number(order.deliveryCharge || 0);
-      order.paymentStatus = "Partial";
-      order.paidAmount = adv;
-      order.due = Math.max(0, Number(order.total || 0) - adv);
-      if (order.status === "Pending") order.status = "Confirmed";
-      order.statusHistory.push({
-        status: order.status,
-        note: `COD Advance Delivery Charge (৳${adv}) paid via aamarPay — Due on delivery: ৳${order.due}`,
-        changedBy: "aamarPay",
-        at: new Date(),
-      });
-    } else {
-      order.paymentStatus = "Paid";
-      order.paidAmount = order.total;
-      order.due = 0;
-      if (order.status === "Pending") order.status = "Confirmed";
-      order.statusHistory.push({
-        status: order.status,
-        note: `aamarPay online payment received (৳${order.total})`,
-        changedBy: "aamarPay",
-        at: new Date(),
-      });
-    }
-    await order.save();
-    if (order.customerEmail) {
-      await sendOrderConfirmationEmail(order);
+  const existing = await Order.findOne({ orderNumber }).lean();
+  if (existing && existing.paymentStatus === "Unpaid") {
+    const adv = Number(existing.deliveryCharge || 0);
+    const total = Number(existing.total || 0);
+    const nextStatus = existing.status === "Pending" ? "Confirmed" : existing.status;
+    const historyNote = isAdvance
+      ? `COD Advance Delivery Charge (৳${adv}) paid via aamarPay — Due on delivery: ৳${Math.max(
+          0,
+          total - adv
+        )}`
+      : `aamarPay online payment received (৳${total})`;
+
+    const updatedOrder = await Order.findOneAndUpdate(
+      { orderNumber, paymentStatus: "Unpaid" },
+      {
+        $set: {
+          paymentStatus: isAdvance ? "Partial" : "Paid",
+          paidAmount: isAdvance ? adv : total,
+          due: isAdvance ? Math.max(0, total - adv) : 0,
+          status: nextStatus,
+        },
+        $push: {
+          statusHistory: {
+            status: nextStatus,
+            note: historyNote,
+            changedBy: "aamarPay",
+            at: new Date(),
+          },
+        },
+      },
+      { new: true }
+    ).lean();
+
+    if (updatedOrder && updatedOrder.customerEmail) {
+      await sendOrderConfirmationEmail(updatedOrder);
     }
   }
 

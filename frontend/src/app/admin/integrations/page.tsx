@@ -107,11 +107,15 @@ export default function IntegrationsPage() {
   };
 
   const testConn = async () => {
-    const res = await apiFetch("/api/system/integrations/test", {
-      method: "POST",
-      body: JSON.stringify({ service: tab }),
-    });
-    toast.success(res.message);
+    try {
+      const res = await apiFetch("/api/system/integrations/test", {
+        method: "POST",
+        body: JSON.stringify({ service: tab }),
+      });
+      toast.success(res.message);
+    } catch (err: any) {
+      toast.error(err?.message || "Connection test failed");
+    }
   };
 
   const aiProvider = section.provider || "Google Gemini";
@@ -644,15 +648,17 @@ export default function IntegrationsPage() {
                     <Label>SMTP Username / Gmail Address *</Label>
                     <Input
                       type="email"
+                      autoComplete="off"
                       value={section.user || ""}
                       onChange={(e) => setField("user", e.target.value)}
-                      placeholder="yourstore@gmail.com"
+                      placeholder="yourrealgmail@gmail.com"
                     />
                   </div>
                   <div className="space-y-1">
                     <Label>SMTP Password / Gmail App Password *</Label>
                     <Input
                       type="password"
+                      autoComplete="new-password"
                       value={section.pass || ""}
                       onChange={(e) => setField("pass", e.target.value)}
                       placeholder="16-character Google App Password"

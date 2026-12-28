@@ -42,7 +42,7 @@ export default function RootLayout({
             {children}
           </CartProvider>
           <Toaster
-            position="top-right"
+            position="top-center"
             richColors
             toastOptions={{
               style: {

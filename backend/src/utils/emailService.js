@@ -20,11 +20,16 @@ async function getSmtpConfig() {
 
   const enabled = cfg.enabled !== undefined ? !!cfg.enabled : true;
   const host = String(cfg.host || process.env.SMTP_HOST || "smtp.gmail.com").trim();
-  const port = Number(cfg.port || process.env.SMTP_PORT || 587);
+  const port = Number(cfg.port || process.env.SMTP_PORT || 465);
   const user = String(cfg.user || cfg.username || process.env.SMTP_USER || "").trim();
-  const pass = String(cfg.pass || cfg.password || process.env.SMTP_PASS || "").trim();
+  const rawPass = String(cfg.pass || cfg.password || process.env.SMTP_PASS || "").trim();
+  const pass = host.includes("gmail.com") ? rawPass.replace(/\s+/g, "") : rawPass;
   const fromName = String(cfg.fromName || process.env.SMTP_FROM_NAME || "Easy Bazar").trim();
-  const fromEmail = String(cfg.fromEmail || user || process.env.SMTP_FROM_EMAIL || "").trim();
+  const fromEmail = String(
+    host.includes("gmail.com")
+      ? user
+      : cfg.fromEmail || user || process.env.SMTP_FROM_EMAIL || ""
+  ).trim();
 
   return { enabled, host, port, user, pass, fromName, fromEmail };
 }

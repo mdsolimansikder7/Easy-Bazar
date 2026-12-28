@@ -1300,7 +1300,7 @@ router.post("/auth/google", async (req, res) => {
       { email },
       {
         $set: { name, email },
-        $setOnInsert: { phone: "", address: "", district: "Dhaka" },
+        $setOnInsert: { address: "", district: "Dhaka" },
       },
       { upsert: true, new: true }
     ).lean();

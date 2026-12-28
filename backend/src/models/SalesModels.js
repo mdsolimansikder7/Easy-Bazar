@@ -137,8 +137,8 @@ const returnRequestSchema = new mongoose.Schema(
 const customerSchema = new mongoose.Schema(
   {
     name: { type: String, required: true, trim: true },
-    phone: { type: String, required: true, unique: true, trim: true },
-    email: { type: String, default: "" },
+    phone: { type: String, unique: true, sparse: true, trim: true },
+    email: { type: String, default: "", trim: true, lowercase: true },
     district: { type: String, default: "Dhaka" },
     address: { type: String, default: "" },
     totalOrders: { type: Number, default: 0 },

@@ -29,6 +29,21 @@ import {
 import { SiteSettings, IntegrationSettings, AuditLog } from "./models/SystemModels.js";
 
 export async function seedDatabaseIfEmpty() {
+  // Ensure customers.phone_1 is sparse unique so Google OAuth users without a phone never collide on { phone: "" }
+  try {
+    const custCol = Customer.collection;
+    await custCol.updateMany({ phone: "" }, { $unset: { phone: 1 } });
+    const indexes = await custCol.indexes().catch(() => []);
+    const phoneIdx = indexes.find((idx) => idx.name === "phone_1");
+    if (phoneIdx && !phoneIdx.sparse) {
+      await custCol.dropIndex("phone_1");
+      await custCol.createIndex({ phone: 1 }, { unique: true, sparse: true });
+      console.log("[Seed] Upgraded customers.phone_1 to sparse unique index");
+    }
+  } catch {
+    // ignore if collection doesn't exist yet
+  }
+
   const userCount = await AdminUser.countDocuments();
   if (userCount > 0) {
     // Ensure a dedicated read-only Demo Admin account always exists alongside the main Admin

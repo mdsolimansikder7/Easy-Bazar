@@ -259,7 +259,7 @@ export function StoreShell({
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F5F7FB] text-slate-900 pb-20 lg:pb-0 overflow-x-hidden">
+    <div className="min-h-screen flex flex-col bg-[#F5F7FB] text-slate-900 pb-20 lg:pb-0 overflow-x-clip">
       {/* ==================== DESKTOP & MOBILE HEADER ==================== */}
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-2xs">
         <div className="max-w-[1320px] mx-auto px-3 sm:px-4 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-4">

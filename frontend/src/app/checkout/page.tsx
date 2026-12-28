@@ -2,9 +2,10 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, Minus, Package, Plus, ShoppingBag, Trash2, Truck } from "lucide-react";
+import { CheckCircle2, Minus, Package, Plus, Printer, ShoppingBag, Trash2, Truck } from "lucide-react";
 import { apiFetch, formatBDT } from "@/lib/api";
 import { getCachedBootstrapSync, getStoreBootstrap } from "@/lib/storeCache";
+import { printBrandedReceipt } from "@/lib/printReceipt";
 import { StoreShell } from "@/components/store/StoreShell";
 import { useCart } from "@/context/CartContext";
 import { Button, Checkbox, Input, Label, Textarea } from "@/components/kit";
@@ -188,6 +189,14 @@ export default function CheckoutPage() {
                 <Link href={`/track/order?orderNo=${encodeURIComponent(placedOrder.orderNumber)}`}>
                   <Truck className="w-4 h-4" /> Track Order
                 </Link>
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() =>
+                  printBrandedReceipt(placedOrder, bootstrap?.settings, placedOrder.paymentMethod)
+                }
+              >
+                <Printer className="w-4 h-4" /> Print Receipt
               </Button>
               <Button variant="outline" asChild>
                 <Link href="/shop">

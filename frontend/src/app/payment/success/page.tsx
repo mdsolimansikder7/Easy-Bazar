@@ -16,6 +16,8 @@ import {
 import { StoreShell } from "@/components/store/StoreShell";
 import { Button } from "@/components/kit";
 import { apiFetch, formatBDT, formatDate } from "@/lib/api";
+import { getCachedBootstrapSync, getStoreBootstrap } from "@/lib/storeCache";
+import { printBrandedReceipt } from "@/lib/printReceipt";
 import { useCart } from "@/context/CartContext";
 
 function PaymentSuccessContent() {
@@ -26,10 +28,14 @@ function PaymentSuccessContent() {
   const gateway = searchParams.get("gateway") || "Online Payment";
 
   const [order, setOrder] = useState<any>(null);
+  const [storeSettings, setStoreSettings] = useState<any>(() => getCachedBootstrapSync()?.settings);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     clearCart();
+    getStoreBootstrap()
+      .then((b) => setStoreSettings(b?.settings))
+      .catch(() => {});
     if (!orderNo) {
       setLoading(false);
       return;
@@ -172,7 +178,11 @@ function PaymentSuccessContent() {
               </Link>
             </Button>
           )}
-          <Button variant="outline" onClick={() => window.print()}>
+          <Button
+            variant="outline"
+            onClick={() => printBrandedReceipt(order, storeSettings, gatewayLabel)}
+            disabled={!order}
+          >
             <Printer className="w-4 h-4" /> Print Receipt
           </Button>
           <Button variant="outline" asChild>

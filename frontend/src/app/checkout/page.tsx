@@ -18,6 +18,7 @@ export default function CheckoutPage() {
 
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
+  const [customerEmail, setCustomerEmail] = useState("");
   const [deliveryAddress, setDeliveryAddress] = useState("");
   const [customerNote, setCustomerNote] = useState("");
   const [deliveryZone, setDeliveryZone] = useState("Inside Dhaka City");
@@ -41,6 +42,19 @@ export default function CheckoutPage() {
     }).catch(() => {});
 
     if (typeof window !== "undefined") {
+      try {
+        const rawCust = localStorage.getItem("eb_customer");
+        if (rawCust) {
+          const c = JSON.parse(rawCust);
+          if (c?.name) setCustomerName((prev) => prev || c.name);
+          if (c?.phone) setCustomerPhone((prev) => prev || c.phone);
+          if (c?.email) setCustomerEmail(c.email);
+          if (c?.address) setDeliveryAddress((prev) => prev || c.address);
+        }
+      } catch {
+        // ignore
+      }
+
       const sp = new URLSearchParams(window.location.search);
       const payStatus = sp.get("payment");
       const orderNo = sp.get("orderNo");
@@ -104,6 +118,7 @@ export default function CheckoutPage() {
           items,
           customerName,
           customerPhone,
+          customerEmail,
           deliveryAddress,
           deliveryZone,
           customerNote,
@@ -112,6 +127,24 @@ export default function CheckoutPage() {
           discount,
         }),
       });
+
+      // Sync phone & address back to logged-in customer profile so Dashboard shows orders immediately
+      try {
+        const rawCust = localStorage.getItem("eb_customer");
+        if (rawCust) {
+          const parsed = JSON.parse(rawCust);
+          const merged = {
+            ...parsed,
+            name: parsed.name || customerName,
+            phone: customerPhone.trim() || parsed.phone || "",
+            address: deliveryAddress.trim() || parsed.address || "",
+          };
+          localStorage.setItem("eb_customer", JSON.stringify(merged));
+          window.dispatchEvent(new Event("eb-customer-updated"));
+        }
+      } catch {
+        // ignore
+      }
 
       if (paymentMethod === "SSLCommerz Online Payment") {
         const gw = await apiFetch<{ gatewayUrl: string }>("/api/store/payments/sslcommerz/init", {

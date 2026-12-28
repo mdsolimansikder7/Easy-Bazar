@@ -304,6 +304,7 @@ router.post("/orders", async (req, res) => {
       items = [],
       customerName,
       customerPhone,
+      customerEmail = "",
       deliveryAddress,
       deliveryZone = "Inside Dhaka City",
       customerNote = "",
@@ -344,11 +345,14 @@ router.post("/orders", async (req, res) => {
     const cleanPrefix = prefix.endsWith("-") ? prefix : `${prefix}-`;
     const orderNumber = `${cleanPrefix}${String(1001 + count).padStart(4, "0")}`;
 
+    const cleanEmail = String(customerEmail || "").trim().toLowerCase();
+
     const order = await Order.create({
       orderNumber,
       items: normalizedItems,
       customerName: customerName.trim(),
       customerPhone: customerPhone.trim(),
+      customerEmail: cleanEmail,
       deliveryAddress: deliveryAddress.trim(),
       deliveryZone,
       customerNote: customerNote.trim(),
@@ -373,12 +377,17 @@ router.post("/orders", async (req, res) => {
       ],
     });
 
-    // Update customer & stock
+    // Update customer & link email + phone so Customer Dashboard always finds orders
+    const customerFilter = cleanEmail
+      ? { $or: [{ email: cleanEmail }, { phone: customerPhone.trim() }] }
+      : { phone: customerPhone.trim() };
     await Customer.findOneAndUpdate(
-      { phone: customerPhone.trim() },
+      customerFilter,
       {
         $set: {
           name: customerName.trim(),
+          phone: customerPhone.trim(),
+          ...(cleanEmail ? { email: cleanEmail } : {}),
           address: deliveryAddress.trim(),
           district: deliveryZone === "Inside Dhaka City" ? "Dhaka" : "Outside Dhaka",
           lastOrderAt: new Date(),
@@ -694,11 +703,15 @@ router.get("/customer/dashboard", async (req, res) => {
       customer = await Customer.findOne({ $or: or }).lean();
     }
 
+    const orderOr = [];
+    const effectivePhone = phone || customer?.phone || "";
+    const effectiveEmail = (email || customer?.email || "").toLowerCase();
+    if (effectivePhone) orderOr.push({ customerPhone: effectivePhone });
+    if (effectiveEmail) orderOr.push({ customerEmail: { $regex: `^${effectiveEmail}$`, $options: "i" } });
+
     let orders = [];
-    if (phone) {
-      orders = await Order.find({ customerPhone: phone }).sort({ createdAt: -1 }).lean();
-    } else if (customer?.phone) {
-      orders = await Order.find({ customerPhone: customer.phone }).sort({ createdAt: -1 }).lean();
+    if (orderOr.length > 0) {
+      orders = await Order.find({ $or: orderOr }).sort({ createdAt: -1 }).lean();
     }
 
     const totalOrders = orders.length;

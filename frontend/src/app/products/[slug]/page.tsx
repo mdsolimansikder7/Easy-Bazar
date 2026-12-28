@@ -125,7 +125,22 @@ export default function ProductDetailPage() {
           {/* Right Product Info */}
           <div className="lg:col-span-7 space-y-5">
             <div className="space-y-2">
-              <h1 className="text-2xl font-bold text-slate-900">{product.name}</h1>
+              <div className="flex items-start justify-between gap-3">
+                <h1 className="text-xl sm:text-2xl font-bold text-slate-900">{product.name}</h1>
+                <button
+                  type="button"
+                  onClick={() => toggleWishlist(product._id)}
+                  className={cn(
+                    "shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-semibold transition-colors cursor-pointer",
+                    isWished
+                      ? "bg-rose-50 border-rose-200 text-rose-600"
+                      : "bg-white border-slate-200 text-slate-600 hover:border-rose-200 hover:text-rose-600"
+                  )}
+                >
+                  <Heart className={cn("w-4 h-4", isWished && "fill-rose-500 text-rose-600")} />
+                  <span>{isWished ? "Saved" : "Add to Wishlist"}</span>
+                </button>
+              </div>
               <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500">
                 <span className="inline-flex items-center gap-1 text-amber-500 font-semibold">
                   <Star className="w-4 h-4 fill-amber-400" /> {avgRating} ({reviews.length} Reviews)
@@ -241,21 +256,13 @@ export default function ProductDetailPage() {
             </div>
 
             {/* Meta Row */}
-            <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-slate-100 text-xs">
-              {product.brand && (
+            {product.brand && (
+              <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-slate-100 text-xs">
                 <span className="px-3 py-1 rounded-full bg-slate-100 text-slate-700 font-medium">
                   Brand: {product.brand}
                 </span>
-              )}
-              <button
-                type="button"
-                onClick={() => toggleWishlist(product._id)}
-                className="inline-flex items-center gap-1.5 text-slate-600 hover:text-rose-600 font-medium cursor-pointer"
-              >
-                <Heart className={cn("w-4 h-4", isWished && "fill-rose-500 text-rose-600")} />
-                {isWished ? "Saved in Wishlist" : "Add to Wishlist"}
-              </button>
-            </div>
+              </div>
+            )}
           </div>
         </div>
 

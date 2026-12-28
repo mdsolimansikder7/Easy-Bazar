@@ -388,8 +388,8 @@ export function StoreShell({
           </div>
         </div>
 
-        {/* Mobile Search Bar + Quick Category Strip (< lg) */}
-        <div className="lg:hidden px-3 pb-2.5 pt-0.5 space-y-2 border-t border-slate-100/80 bg-white">
+        {/* Mobile Search Bar (< lg) */}
+        <div className="lg:hidden px-3 pb-2.5 pt-0.5 border-t border-slate-100/80 bg-white">
           <form onSubmit={handleSearch} className="relative">
             <input
               type="text"
@@ -407,29 +407,6 @@ export function StoreShell({
               <Search className="w-3.5 h-3.5" />
             </button>
           </form>
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-            <Link
-              href="/shop?offer=true"
-              className="px-3 py-1 rounded-full bg-amber-50 border border-amber-200/90 text-amber-800 text-[11px] font-bold whitespace-nowrap shrink-0"
-            >
-              Offer Zone
-            </Link>
-            <Link
-              href="/shop"
-              className="px-3 py-1 rounded-full bg-indigo-50 border border-indigo-200/80 text-indigo-700 text-[11px] font-semibold whitespace-nowrap shrink-0"
-            >
-              All Products
-            </Link>
-            {headerCategories.map((cat) => (
-              <Link
-                key={cat._id}
-                href={`/shop?category=${encodeURIComponent(cat.name)}`}
-                className="px-3 py-1 rounded-full bg-slate-100/90 border border-slate-200/70 text-slate-700 text-[11px] font-medium whitespace-nowrap shrink-0"
-              >
-                {cat.name}
-              </Link>
-            ))}
-          </div>
         </div>
 
         {/* Desktop Category Navigation Bar (Dynamic Brand Color, Gap, Font Size, Alignment) */}

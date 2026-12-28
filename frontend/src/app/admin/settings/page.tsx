@@ -63,10 +63,27 @@ const DEFAULT_SUCCESS_BUTTONS = [
 export default function SettingsPage() {
   const [tab, setTab] = useState("general");
   const [settings, setSettings] = useState<any>(null);
+  const [integrations, setIntegrations] = useState<any>(null);
 
   useEffect(() => {
     apiFetch("/api/system/settings").then((d) => setSettings(d.settings || {}));
+    apiFetch("/api/system/integrations")
+      .then((d) => setIntegrations(d.integrations || {}))
+      .catch(() => {});
   }, []);
+
+  const toggleSslCommerz = async (enabled: boolean) => {
+    const nextPayments = {
+      ...(integrations?.payments || {}),
+      sslcommerzEnabled: enabled,
+    };
+    setIntegrations((prev: any) => ({ ...(prev || {}), payments: nextPayments }));
+    await apiFetch("/api/system/integrations/payments", {
+      method: "PUT",
+      body: JSON.stringify(nextPayments),
+    });
+    toast.success(enabled ? "SSLCommerz enabled" : "SSLCommerz disabled");
+  };
 
   if (!settings) return <div className="text-sm text-slate-500 py-8">Loading settings...</div>;
 
@@ -709,17 +726,55 @@ export default function SettingsPage() {
 
           {/* 7. PAYMENTS */}
           {tab === "payments" && (
-            <div className="flex items-center justify-between p-4 rounded-xl border border-slate-200/80 bg-slate-50/40">
-              <div>
-                <div className="text-xs font-semibold text-slate-900">Cash On Delivery (COD)</div>
-                <div className="text-[11px] text-slate-500 mt-0.5">
-                  Allow customers to pay in cash upon delivery. Configure SSLCommerz under System → Integrations.
+            <div className="space-y-3.5">
+              <div className="flex items-center justify-between p-4 rounded-xl border border-slate-200/80 bg-slate-50/40">
+                <div>
+                  <div className="text-xs font-semibold text-slate-900">Cash On Delivery (COD)</div>
+                  <div className="text-[11px] text-slate-500 mt-0.5">
+                    Allow customers to pay in cash upon delivery.
+                  </div>
+                </div>
+                <Switch
+                  checked={!!section.codEnabled}
+                  onCheckedChange={(v) => setField("codEnabled", v)}
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl border border-slate-200/80 bg-slate-50/40">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-semibold text-slate-900">
+                      SSLCommerz Online Payment (bKash, Nagad, Cards)
+                    </span>
+                    {integrations?.payments?.sslcommerzEnabled && integrations?.payments?.storeId ? (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        Active {integrations?.payments?.sandboxMode ? "• Sandbox" : "• Live"}
+                      </span>
+                    ) : (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-500 border border-slate-200">
+                        {integrations?.payments?.storeId ? "Disabled" : "Not configured"}
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-[11px] text-slate-500">
+                    {integrations?.payments?.storeId
+                      ? `Store ID: ${integrations.payments.storeId} • Synced with System → Integrations`
+                      : "Add your Store ID & Password under System → Integrations → Payments."}
+                  </div>
+                </div>
+                <div className="flex items-center gap-3">
+                  <a
+                    href="/admin/integrations"
+                    className="text-[11px] font-semibold text-indigo-600 hover:underline"
+                  >
+                    Configure →
+                  </a>
+                  <Switch
+                    checked={!!integrations?.payments?.sslcommerzEnabled}
+                    onCheckedChange={toggleSslCommerz}
+                  />
                 </div>
               </div>
-              <Switch
-                checked={!!section.codEnabled}
-                onCheckedChange={(v) => setField("codEnabled", v)}
-              />
             </div>
           )}
 

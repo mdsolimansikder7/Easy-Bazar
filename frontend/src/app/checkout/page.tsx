@@ -27,7 +27,33 @@ export default function CheckoutPage() {
   const [placedOrder, setPlacedOrder] = useState<any>(null);
 
   useEffect(() => {
-    apiFetch("/api/store/bootstrap").then(setBootstrap);
+    apiFetch("/api/store/bootstrap").then((b) => {
+      setBootstrap(b);
+      const codOn = b?.settings?.payments?.codEnabled !== false;
+      const sslOn = !!b?.settings?.payments?.sslcommerzEnabled;
+      if (!codOn && sslOn) {
+        setPaymentMethod("SSLCommerz Online Payment");
+      }
+    });
+
+    if (typeof window !== "undefined") {
+      const sp = new URLSearchParams(window.location.search);
+      const payStatus = sp.get("payment");
+      const orderNo = sp.get("orderNo");
+      if (payStatus === "success" && orderNo) {
+        apiFetch<{ order: any }>(`/api/store/orders/track/${encodeURIComponent(orderNo)}`)
+          .then((res) => {
+            setPlacedOrder(res.order);
+            clearCart();
+            toast.success(`Payment successful for order ${orderNo}!`);
+          })
+          .catch(() => {});
+      } else if (payStatus === "failed") {
+        toast.error("SSLCommerz payment failed. Please try again.");
+      } else if (payStatus === "cancelled") {
+        toast.info("SSLCommerz payment was cancelled.");
+      }
+    }
   }, []);
 
   const shippingCfg = bootstrap?.settings?.shipping || {
@@ -82,6 +108,22 @@ export default function CheckoutPage() {
           discount,
         }),
       });
+
+      if (paymentMethod === "SSLCommerz Online Payment") {
+        const gw = await apiFetch<{ gatewayUrl: string }>("/api/store/payments/sslcommerz/init", {
+          method: "POST",
+          body: JSON.stringify({
+            orderNumber: res.order.orderNumber,
+            frontendOrigin: window.location.origin,
+          }),
+        });
+        if (gw?.gatewayUrl) {
+          clearCart();
+          window.location.href = gw.gatewayUrl;
+          return;
+        }
+      }
+
       setPlacedOrder(res.order);
       clearCart();
       toast.success(`Order ${res.order.orderNumber} placed successfully!`);
@@ -253,11 +295,51 @@ export default function CheckoutPage() {
               </span>
               <h2 className="text-base font-bold text-slate-900">Payment Method</h2>
             </div>
-            <div className="p-4 rounded-xl border border-indigo-500 bg-indigo-50/60">
-              <div className="text-xs font-bold text-slate-900">{paymentMethod}</div>
-              <div className="text-[11px] text-slate-600 mt-0.5">
-                Pay cash when you receive the product at your doorstep.
-              </div>
+            <div className="grid grid-cols-1 gap-3">
+              {bootstrap?.settings?.payments?.codEnabled !== false && (
+                <button
+                  type="button"
+                  onClick={() => setPaymentMethod("Cash on Delivery (COD)")}
+                  className={cn(
+                    "p-4 rounded-xl border text-left transition-all cursor-pointer",
+                    paymentMethod === "Cash on Delivery (COD)"
+                      ? "border-indigo-500 bg-indigo-50/60 ring-1 ring-indigo-500/20"
+                      : "border-slate-200 bg-white hover:bg-slate-50"
+                  )}
+                >
+                  <div className="text-xs font-bold text-slate-900">Cash on Delivery (COD)</div>
+                  <div className="text-[11px] text-slate-600 mt-0.5">
+                    Pay cash when you receive the product at your doorstep.
+                  </div>
+                </button>
+              )}
+
+              {bootstrap?.settings?.payments?.sslcommerzEnabled && (
+                <button
+                  type="button"
+                  onClick={() => setPaymentMethod("SSLCommerz Online Payment")}
+                  className={cn(
+                    "p-4 rounded-xl border text-left transition-all cursor-pointer",
+                    paymentMethod === "SSLCommerz Online Payment"
+                      ? "border-indigo-500 bg-indigo-50/60 ring-1 ring-indigo-500/20"
+                      : "border-slate-200 bg-white hover:bg-slate-50"
+                  )}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-slate-900">
+                      SSLCommerz Online Payment
+                    </span>
+                    {bootstrap?.settings?.payments?.sslcommerzSandbox && (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                        Sandbox
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-[11px] text-slate-600 mt-0.5">
+                    Pay securely via bKash, Nagad, Rocket, Visa, or MasterCard.
+                  </div>
+                </button>
+              )}
             </div>
           </div>
         </div>

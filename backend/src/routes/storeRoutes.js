@@ -16,7 +16,7 @@ import {
   CmsPage,
   LandingPage,
 } from "../models/ContentModels.js";
-import { SiteSettings } from "../models/SystemModels.js";
+import { SiteSettings, IntegrationSettings } from "../models/SystemModels.js";
 import { logAudit } from "../utils/helpers.js";
 
 const router = express.Router();
@@ -40,6 +40,7 @@ router.get("/bootstrap", async (req, res) => {
       pages,
       menus,
       settings,
+      integrations,
     ] = await Promise.all([
       Category.find({ active: true }).sort({ sortOrder: 1 }).lean(),
       Brand.find({ active: true }).sort({ sortOrder: 1 }).lean(),
@@ -56,6 +57,7 @@ router.get("/bootstrap", async (req, res) => {
       CmsPage.find({ published: true }).sort({ sortOrder: 1 }).lean(),
       MenuItem.find({ visible: true }).sort({ sortOrder: 1 }).lean(),
       SiteSettings.findOne({ key: "singleton" }).lean(),
+      IntegrationSettings.findOne({ key: "singleton" }).lean(),
     ]);
 
     return res.json({
@@ -80,7 +82,13 @@ router.get("/bootstrap", async (req, res) => {
         storeInfo: settings?.storeInfo || {},
         shop: settings?.shop || {},
         shipping: settings?.shipping || { insideDhakaFee: 60, outsideDhakaFee: 120, freeDeliveryMin: 2000 },
-        payments: settings?.payments || { codEnabled: true },
+        payments: {
+          ...(settings?.payments || { codEnabled: true }),
+          sslcommerzEnabled: !!(
+            integrations?.payments?.sslcommerzEnabled && integrations?.payments?.storeId
+          ),
+          sslcommerzSandbox: !!integrations?.payments?.sandboxMode,
+        },
         checkout: settings?.checkout || {},
         footer: settings?.footer || {},
         seo: settings?.seo || {},
@@ -523,6 +531,143 @@ router.put("/customer/profile", async (req, res) => {
   } catch (err) {
     return res.status(400).json({ error: err.message });
   }
+});
+
+// ==================== SSLCOMMERZ v4 PAYMENT GATEWAY ====================
+router.post("/payments/sslcommerz/init", async (req, res) => {
+  try {
+    const { orderNumber, frontendOrigin } = req.body;
+    const order = await Order.findOne({ orderNumber }).lean();
+    if (!order) return res.status(404).json({ error: "Order not found" });
+
+    const integrations = await IntegrationSettings.findOne({ key: "singleton" }).lean();
+    const payCfg = integrations?.payments || {};
+    if (!payCfg.sslcommerzEnabled || !payCfg.storeId || !payCfg.storePassword) {
+      return res.status(400).json({ error: "SSLCommerz is not enabled or configured." });
+    }
+
+    const backendBase =
+      process.env.BETTER_AUTH_URL ||
+      (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:5000");
+    const cleanBackend = backendBase.replace(/\/$/, "");
+    const cleanFrontend = (
+      frontendOrigin ||
+      (process.env.FRONTEND_URL || "http://localhost:3000").split(",")[0]
+    )
+      .trim()
+      .replace(/\/$/, "");
+
+    const endpoint = payCfg.sandboxMode
+      ? "https://sandbox.sslcommerz.com/gwprocess/v4/api.php"
+      : "https://securepay.sslcommerz.com/gwprocess/v4/api.php";
+
+    const form = new URLSearchParams({
+      store_id: payCfg.storeId.trim(),
+      store_passwd: payCfg.storePassword.trim(),
+      total_amount: String(order.total || 0),
+      currency: "BDT",
+      tran_id: order.orderNumber,
+      success_url: `${cleanBackend}/api/store/payments/sslcommerz/success/${encodeURIComponent(
+        order.orderNumber
+      )}?redirect=${encodeURIComponent(cleanFrontend)}`,
+      fail_url: `${cleanBackend}/api/store/payments/sslcommerz/fail/${encodeURIComponent(
+        order.orderNumber
+      )}?redirect=${encodeURIComponent(cleanFrontend)}`,
+      cancel_url: `${cleanBackend}/api/store/payments/sslcommerz/cancel/${encodeURIComponent(
+        order.orderNumber
+      )}?redirect=${encodeURIComponent(cleanFrontend)}`,
+      ipn_url: `${cleanBackend}/api/store/payments/sslcommerz/success/${encodeURIComponent(
+        order.orderNumber
+      )}`,
+      shipping_method: "Courier",
+      product_name: (order.items || []).map((i) => i.name).join(", ").slice(0, 200) || "Easy Bazar Order",
+      product_category: "Ecommerce",
+      product_profile: "general",
+      cus_name: order.customerName || "Customer",
+      cus_email: "customer@easybazar.com",
+      cus_add1: order.deliveryAddress || "Dhaka",
+      cus_city: order.deliveryZone === "Inside Dhaka City" ? "Dhaka" : "Bangladesh",
+      cus_country: "Bangladesh",
+      cus_phone: order.customerPhone || "01700000000",
+      ship_name: order.customerName || "Customer",
+      ship_add1: order.deliveryAddress || "Dhaka",
+      ship_city: order.deliveryZone === "Inside Dhaka City" ? "Dhaka" : "Bangladesh",
+      ship_postcode: "1205",
+      ship_country: "Bangladesh",
+    });
+
+    const gwRes = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: form.toString(),
+    });
+    const gwData = await gwRes.json();
+
+    if (gwData?.status !== "SUCCESS" || !gwData?.GatewayPageURL) {
+      return res.status(502).json({
+        error: gwData?.failedreason || "SSLCommerz gateway session failed.",
+      });
+    }
+
+    return res.json({ gatewayUrl: gwData.GatewayPageURL });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+router.all("/payments/sslcommerz/success/:orderNumber", async (req, res) => {
+  const { orderNumber } = req.params;
+  const redirectBase =
+    req.query.redirect ||
+    (process.env.FRONTEND_URL || "http://localhost:3000").split(",")[0].trim();
+
+  const order = await Order.findOne({ orderNumber });
+  if (order) {
+    order.paymentStatus = "Paid";
+    order.paidAmount = order.total;
+    order.due = 0;
+    if (order.status === "Pending") order.status = "Confirmed";
+    order.statusHistory.push({
+      status: order.status,
+      note: `SSLCommerz online payment received (৳${order.total})`,
+      changedBy: "SSLCommerz",
+      at: new Date(),
+    });
+    await order.save();
+  }
+
+  return res.redirect(
+    302,
+    `${String(redirectBase).replace(/\/$/, "")}/checkout?payment=success&orderNo=${encodeURIComponent(
+      orderNumber
+    )}`
+  );
+});
+
+router.all("/payments/sslcommerz/fail/:orderNumber", async (req, res) => {
+  const { orderNumber } = req.params;
+  const redirectBase =
+    req.query.redirect ||
+    (process.env.FRONTEND_URL || "http://localhost:3000").split(",")[0].trim();
+  return res.redirect(
+    302,
+    `${String(redirectBase).replace(/\/$/, "")}/checkout?payment=failed&orderNo=${encodeURIComponent(
+      orderNumber
+    )}`
+  );
+});
+
+router.all("/payments/sslcommerz/cancel/:orderNumber", async (req, res) => {
+  const { orderNumber } = req.params;
+  const redirectBase =
+    req.query.redirect ||
+    (process.env.FRONTEND_URL || "http://localhost:3000").split(",")[0].trim();
+  return res.redirect(
+    302,
+    `${String(redirectBase).replace(/\/$/, "")}/checkout?payment=cancelled&orderNo=${encodeURIComponent(
+      orderNumber
+    )}`
+  );
 });
 
 export default router;

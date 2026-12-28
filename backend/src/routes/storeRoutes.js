@@ -23,6 +23,7 @@ import AdminUser from "../models/AdminUser.js";
 import Role from "../models/Role.js";
 import { signAdminJwt } from "../config/auth.js";
 import { logAudit } from "../utils/helpers.js";
+import { sendOrderConfirmationEmail } from "../utils/emailService.js";
 
 const router = express.Router();
 
@@ -336,6 +337,7 @@ router.post("/orders", async (req, res) => {
       paymentMethod = "Cash on Delivery (COD)",
       couponCode = "",
       discount = 0,
+      freeDelivery = false,
     } = req.body;
 
     if (!items.length || !customerName?.trim() || !customerPhone?.trim() || !deliveryAddress?.trim()) {
@@ -357,12 +359,15 @@ router.post("/orders", async (req, res) => {
     }));
 
     const subtotal = normalizedItems.reduce((s, it) => s + it.subtotal, 0);
-    const freeMin = Number(shippingCfg.freeDeliveryMin || 0);
+    const freeOfferEnabled = !!shippingCfg.freeDeliveryOfferEnabled;
+    const freeMin = Number(shippingCfg.freeDeliveryMin ?? 0);
     const baseDelivery =
       deliveryZone === "Inside Dhaka City"
         ? Number(shippingCfg.insideDhakaFee ?? 60)
         : Number(shippingCfg.outsideDhakaFee ?? 120);
-    const deliveryCharge = freeMin > 0 && subtotal >= freeMin ? 0 : baseDelivery;
+    const qualifiesFreeDelivery =
+      !!freeDelivery || (freeOfferEnabled && subtotal >= freeMin);
+    const deliveryCharge = qualifiesFreeDelivery ? 0 : baseDelivery;
     const finalDiscount = Math.max(0, Number(discount || 0));
     const total = Math.max(0, subtotal + deliveryCharge - finalDiscount);
 
@@ -455,6 +460,14 @@ router.post("/orders", async (req, res) => {
       user: order.customerName,
       ipAddress: req.ip,
     });
+
+    // Send Order Confirmation + Invoice email immediately if this order is already confirmed without waiting for online gateway redirect
+    const isCod = String(paymentMethod || "").toLowerCase().includes("cash on delivery");
+    const waitsForAdvance = isCod && !!settings?.payments?.codAdvanceDelivery && deliveryCharge > 0;
+    const waitsForOnlineGateway = !isCod;
+    if (!waitsForAdvance && !waitsForOnlineGateway && order.customerEmail) {
+      await sendOrderConfirmationEmail(order);
+    }
 
     return res.status(201).json({ order });
   } catch (err) {
@@ -645,28 +658,62 @@ router.post("/chat", async (req, res) => {
     // Generate live AI reply using Admin -> Integrations -> AI Assistant API key
     let autoReply = null;
     if (conv.mode === "ai") {
-      const [integrations, settings, products] = await Promise.all([
+      const [integrations, settings, products, combos] = await Promise.all([
         IntegrationSettings.findOne({ key: "singleton" }).lean(),
         SiteSettings.findOne({ key: "singleton" }).lean(),
-        Product.find({ active: true }, { name: 1, salePrice: 1, regularPrice: 1, stock: 1, categories: 1 })
-          .limit(20)
+        Product.find(
+          { active: true },
+          { name: 1, salePrice: 1, regularPrice: 1, stock: 1, variations: 1 }
+        )
+          .limit(25)
           .lean(),
+        ComboProduct.find({ status: "active" }, { name: 1, comboPrice: 1 }).limit(10).lean(),
       ]);
 
       const aiCfg = integrations?.aiAssistant || {};
       const shipping = settings?.shipping || { insideDhakaFee: 60, outsideDhakaFee: 120 };
-      const catalogLines = products
-        .map(
-          (p) =>
-            `- ${p.name}: ৳${p.salePrice > 0 ? p.salePrice : p.regularPrice} (${
-              p.stock > 0 ? "In stock" : "Out of stock"
-            })`
-        )
-        .join("\n");
+      const insideFee = Number(shipping.insideDhakaFee ?? 60);
+      const outsideFee = Number(shipping.outsideDhakaFee ?? 120);
+      const codAdvanceOn = !!settings?.payments?.codAdvanceDelivery;
+      const freeOfferOn = !!shipping.freeDeliveryOfferEnabled;
+      const freeOfferMin = Number(shipping.freeDeliveryMin ?? 0);
+      const freeDeliveryNote = freeOfferOn
+        ? freeOfferMin > 0
+          ? `SPECIAL FREE DELIVERY OFFER ACTIVE: Orders of ৳${freeOfferMin} or more get FREE Delivery (৳0) and require NO advance delivery payment!`
+          : `SPECIAL FREE DELIVERY OFFER ACTIVE: ALL orders currently get 100% FREE Delivery (৳0) and require NO advance delivery payment!`
+        : "";
 
-      const storeContext = `Store: ${settings?.general?.siteName || "Easy Bazar"}\nDelivery: Inside Dhaka ৳${
-        shipping.insideDhakaFee ?? 60
-      }, Outside Dhaka ৳${shipping.outsideDhakaFee ?? 120}.\nAvailable Products:\n${catalogLines}`;
+      const catalogLines = [
+        ...products.map((p) => {
+          const vText =
+            p.variations?.[0]?.options?.length > 0
+              ? ` [Variants: ${p.variations[0].options
+                  .map((o) => `${o.name}=৳${o.price}`)
+                  .join(", ")}]`
+              : "";
+          return `- ${p.name}: ৳${p.salePrice > 0 ? p.salePrice : p.regularPrice}${vText} (${
+            p.stock > 0 ? "In stock" : "Out of stock"
+          })`;
+        }),
+        ...combos.map((c) => `- [Combo/Pack] ${c.name}: ৳${c.comboPrice} (In stock)`),
+      ].join("\n");
+
+      const paymentPolicyInstruction = codAdvanceOn
+        ? `STRICT ORDER & COD POLICY (CURRENTLY ON):
+1. Cash on Delivery (COD) orders CANNOT be confirmed without paying the Advance Delivery Charge online first (Inside Dhaka ৳${insideFee}, Outside Dhaka ৳${outsideFee}). This applies to ALL products and Family/Combo Packs.
+2. NEVER say "আপনার নাম, ঠিকানা ও ফোন নম্বর দিন, অর্ডার কনফার্ম করে দিচ্ছি" or confirm an order inside chat!
+3. When a customer wants to buy/order, politely tell them to click "Buy Now" or "Add to Cart" on the website Checkout page and pay the delivery charge (৳${insideFee} Inside Dhaka / ৳${outsideFee} Outside Dhaka) online in advance to confirm their COD order (remaining product price will be paid in cash upon delivery), or pay 100% online.`
+        : `ORDER POLICY (COD ADVANCE CURRENTLY OFF):
+- Customers can order from the website via "Buy Now" / Checkout using Cash on Delivery (no advance required) or Online Payment. Do not confirm orders inside chat without directing them to Checkout.`;
+
+      const numberFormatRule =
+        "FORMATTING RULE: Always write prices and numbers using clear English digits with the ৳ symbol (e.g., ৳1,490, ৳60, ৳120) even when replying in Bangla, so prices are 100% easy to read.";
+
+      const storeContext = `Store: ${
+        settings?.general?.siteName || "Easy Bazar"
+      }\nDelivery Charges: Inside Dhaka ৳${insideFee}, Outside Dhaka ৳${outsideFee}.${
+        freeDeliveryNote ? `\n${freeDeliveryNote}` : ""
+      }\n${numberFormatRule}\n\n${paymentPolicyInstruction}\n\nAvailable Products:\n${catalogLines}`;
 
       if (aiCfg.enabled !== false && (aiCfg.apiKey || process.env.GEMINI_API_KEY)) {
         try {
@@ -865,7 +912,7 @@ router.post("/payments/sslcommerz/init", async (req, res) => {
       product_category: "Ecommerce",
       product_profile: "general",
       cus_name: order.customerName || "Customer",
-      cus_email: "customer@easybazar.com",
+      cus_email: order.customerEmail || "customer@easybazar.com",
       cus_add1: order.deliveryAddress || "Dhaka",
       cus_city: order.deliveryZone === "Inside Dhaka City" ? "Dhaka" : "Bangladesh",
       cus_country: "Bangladesh",
@@ -931,6 +978,9 @@ router.all("/payments/sslcommerz/success/:orderNumber", async (req, res) => {
       });
     }
     await order.save();
+    if (order.customerEmail) {
+      await sendOrderConfirmationEmail(order);
+    }
   }
 
   return res.redirect(
@@ -1015,7 +1065,7 @@ router.post("/payments/aamarpay/init", async (req, res) => {
             .join(", ")
             .slice(0, 180) || "Easy Bazar Order",
       cus_name: order.customerName || "Customer",
-      cus_email: "customer@easybazar.com",
+      cus_email: order.customerEmail || "customer@easybazar.com",
       cus_add1: order.deliveryAddress || "Dhaka",
       cus_add2: order.deliveryZone || "Dhaka",
       cus_city: order.deliveryZone === "Inside Dhaka City" ? "Dhaka" : "Bangladesh",
@@ -1118,6 +1168,9 @@ router.all("/payments/aamarpay/success/:orderNumber", async (req, res) => {
       });
     }
     await order.save();
+    if (order.customerEmail) {
+      await sendOrderConfirmationEmail(order);
+    }
   }
 
   return res.redirect(

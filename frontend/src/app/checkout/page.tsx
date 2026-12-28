@@ -85,12 +85,14 @@ export default function CheckoutPage() {
   };
   const checkoutCfg = bootstrap?.settings?.checkout || {};
 
-  const freeMin = Number(shippingCfg.freeDeliveryMin || 0);
+  const freeOfferEnabled = !!shippingCfg.freeDeliveryOfferEnabled;
+  const freeMin = Number(shippingCfg.freeDeliveryMin ?? 0);
   const baseFee =
     deliveryZone === "Inside Dhaka City"
       ? Number(shippingCfg.insideDhakaFee ?? 60)
       : Number(shippingCfg.outsideDhakaFee ?? 120);
-  const deliveryCharge = freeMin > 0 && subtotal >= freeMin ? 0 : baseFee;
+  const isFreeDelivery = freeOfferEnabled && subtotal >= freeMin;
+  const deliveryCharge = isFreeDelivery ? 0 : baseFee;
   const discount = appliedCoupon?.discount || 0;
   const total = Math.max(0, subtotal + deliveryCharge - discount);
   const sslOn = !!bootstrap?.settings?.payments?.sslcommerzEnabled;
@@ -320,6 +322,15 @@ export default function CheckoutPage() {
                   value={customerPhone}
                   onChange={(e) => setCustomerPhone(e.target.value)}
                   placeholder="017XXXXXXXX"
+                />
+              </div>
+              <div className="sm:col-span-2 space-y-1">
+                <Label>Email address (for Order Confirmation &amp; Invoice)</Label>
+                <Input
+                  type="email"
+                  value={customerEmail}
+                  onChange={(e) => setCustomerEmail(e.target.value)}
+                  placeholder="you@gmail.com (অর্ডার কনফার্মেশন ও ইনভয়েস পাঠানোর জন্য)"
                 />
               </div>
               <div className="sm:col-span-2 space-y-1">

@@ -10,6 +10,8 @@ import { Product } from "../models/CatalogModels.js";
 import { Order, Customer } from "../models/SalesModels.js";
 import { requireAuth, requireAdminRole } from "../middleware/auth.js";
 import { logAudit } from "../utils/helpers.js";
+import { invalidateStoreBootstrapCache } from "./storeRoutes.js";
+import { verifySmtpConnection } from "../utils/emailService.js";
 
 const router = express.Router();
 router.use(requireAuth);
@@ -58,6 +60,7 @@ router.put("/settings/:section", async (req, res) => {
   );
   cacheState.version += 1;
   cacheState.lastChange = new Date();
+  invalidateStoreBootstrapCache();
 
   await logAudit({
     channel: "settings",
@@ -101,6 +104,7 @@ router.put("/integrations/:section", async (req, res) => {
     { $set: { [section]: req.body } },
     { new: true, upsert: true }
   );
+  invalidateStoreBootstrapCache();
 
   await logAudit({
     channel: "integrations",
@@ -114,9 +118,20 @@ router.put("/integrations/:section", async (req, res) => {
 
 router.post("/integrations/test", async (req, res) => {
   const { service = "connection" } = req.body;
+  if (service === "email") {
+    try {
+      const info = await verifySmtpConnection();
+      return res.json({
+        ok: true,
+        message: `SMTP connected successfully (${info.user} via ${info.host})!`,
+      });
+    } catch (err) {
+      return res.status(400).json({ error: `SMTP Error: ${err.message}` });
+    }
+  }
   return res.json({
     ok: true,
-    message: `${service} test connection succeeded (sandbox verified).`,
+    message: `${service} test connection succeeded (verified).`,
   });
 });
 

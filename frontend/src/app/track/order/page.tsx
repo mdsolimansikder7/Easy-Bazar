@@ -11,7 +11,7 @@ import { toast } from "sonner";
 
 function TrackOrderContent() {
   const params = useSearchParams();
-  const initialNo = params.get("orderNo") || "";
+  const initialNo = params.get("orderNo") || params.get("id") || params.get("order") || "";
   const [orderNo, setOrderNo] = useState(initialNo);
   const [order, setOrder] = useState<any>(null);
   const [loading, setLoading] = useState(false);
@@ -33,7 +33,10 @@ function TrackOrderContent() {
   };
 
   useEffect(() => {
-    if (initialNo) searchOrder(initialNo);
+    if (initialNo) {
+      setOrderNo(initialNo);
+      searchOrder(initialNo);
+    }
   }, [initialNo]);
 
   return (

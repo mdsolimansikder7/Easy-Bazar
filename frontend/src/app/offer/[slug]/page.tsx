@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { CheckCircle2, Truck } from "lucide-react";
 import { apiFetch, formatBDT } from "@/lib/api";
+import { getCachedBootstrapSync, getStoreBootstrap } from "@/lib/storeCache";
 import { StoreShell } from "@/components/store/StoreShell";
 import { Button, Input, Label, Textarea } from "@/components/kit";
 import { toast } from "sonner";
@@ -11,15 +12,30 @@ import { toast } from "sonner";
 export default function PublicOfferLandingPage() {
   const params = useParams<{ slug: string }>();
   const [offer, setOffer] = useState<any>(null);
+  const [bootstrap, setBootstrap] = useState<any>(() => getCachedBootstrapSync());
   const [qty, setQty] = useState(1);
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
+  const [customerEmail, setCustomerEmail] = useState("");
   const [deliveryAddress, setDeliveryAddress] = useState("");
   const [deliveryZone, setDeliveryZone] = useState("Inside Dhaka City");
   const [placedOrder, setPlacedOrder] = useState<any>(null);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
+    getStoreBootstrap().then(setBootstrap).catch(() => {});
+    try {
+      const rawCust = localStorage.getItem("eb_customer");
+      if (rawCust) {
+        const c = JSON.parse(rawCust);
+        if (c?.name) setCustomerName((p) => p || c.name);
+        if (c?.phone) setCustomerPhone((p) => p || c.phone);
+        if (c?.email) setCustomerEmail(c.email);
+        if (c?.address) setDeliveryAddress((p) => p || c.address);
+      }
+    } catch {
+      // ignore
+    }
     if (!params?.slug) return;
     apiFetch(`/api/store/offers/${params.slug}`)
       .then((d) => setOffer(d.offer))
@@ -42,8 +58,21 @@ export default function PublicOfferLandingPage() {
     );
   }
 
+  const shippingCfg = bootstrap?.settings?.shipping || { insideDhakaFee: 60, outsideDhakaFee: 120 };
+  const codAdvanceOn = !!bootstrap?.settings?.payments?.codAdvanceDelivery;
+  const sslOn = !!bootstrap?.settings?.payments?.sslcommerzEnabled;
+  const aamarOn = !!bootstrap?.settings?.payments?.aamarpayEnabled;
+  const baseDeliveryFee =
+    deliveryZone === "Inside Dhaka City"
+      ? Number(shippingCfg.insideDhakaFee ?? 60)
+      : Number(shippingCfg.outsideDhakaFee ?? 120);
+
   const price = offer.offerPrice || offer.regularPrice || 0;
-  const deliveryFee = offer.freeDelivery ? 0 : deliveryZone === "Inside Dhaka City" ? 60 : 120;
+  const storeFreeOffer =
+    !!shippingCfg.freeDeliveryOfferEnabled &&
+    price * qty >= Number(shippingCfg.freeDeliveryMin ?? 0);
+  const isFreeDelivery = !!offer.freeDelivery || storeFreeOffer;
+  const deliveryFee = isFreeDelivery ? 0 : baseDeliveryFee;
   const total = price * qty + deliveryFee;
 
   const submitOrder = async (e: React.FormEvent) => {
@@ -64,11 +93,37 @@ export default function PublicOfferLandingPage() {
           ],
           customerName,
           customerPhone,
+          customerEmail,
           deliveryAddress,
           deliveryZone,
           paymentMethod: "Cash on Delivery (COD)",
+          freeDelivery: isFreeDelivery,
         }),
       });
+
+      if (codAdvanceOn && deliveryFee > 0) {
+        const chosenGw = sslOn ? "sslcommerz" : aamarOn ? "aamarpay" : null;
+        if (!chosenGw) {
+          toast.error("Online payment gateway must be active to pay advance delivery charge.");
+          return;
+        }
+        const gw = await apiFetch<{ gatewayUrl: string }>(
+          `/api/store/payments/${chosenGw}/init`,
+          {
+            method: "POST",
+            body: JSON.stringify({
+              orderNumber: res.order.orderNumber,
+              frontendOrigin: window.location.origin,
+              mode: "delivery_advance",
+            }),
+          }
+        );
+        if (gw?.gatewayUrl) {
+          window.location.href = gw.gatewayUrl;
+          return;
+        }
+      }
+
       setPlacedOrder(res.order);
       toast.success(`Order ${res.order.orderNumber} placed!`);
     } catch (err: any) {
@@ -177,6 +232,15 @@ export default function PublicOfferLandingPage() {
                   />
                 </div>
                 <div className="sm:col-span-2 space-y-1">
+                  <Label>Email Address (for Confirmation &amp; Invoice)</Label>
+                  <Input
+                    type="email"
+                    value={customerEmail}
+                    onChange={(e) => setCustomerEmail(e.target.value)}
+                    placeholder="you@gmail.com"
+                  />
+                </div>
+                <div className="sm:col-span-2 space-y-1">
                   <Label>Full Delivery Address *</Label>
                   <Textarea
                     required
@@ -202,14 +266,19 @@ export default function PublicOfferLandingPage() {
                     className="w-full h-9 rounded-xl border border-slate-200 px-3 text-xs bg-white"
                   >
                     <option value="Inside Dhaka City">
-                      Inside Dhaka ({offer.freeDelivery ? "Free" : "৳60"})
+                      Inside Dhaka ({isFreeDelivery ? "Free" : `৳${shippingCfg.insideDhakaFee ?? 60}`})
                     </option>
                     <option value="Outside Dhaka City">
-                      Outside Dhaka ({offer.freeDelivery ? "Free" : "৳120"})
+                      Outside Dhaka ({isFreeDelivery ? "Free" : `৳${shippingCfg.outsideDhakaFee ?? 120}`})
                     </option>
                   </select>
                 </div>
               </div>
+              {codAdvanceOn && deliveryFee > 0 && (
+                <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
+                  অর্ডার কনফার্ম করতে ডেলিভারি চার্জ (<strong>{formatBDT(deliveryFee)}</strong>) আগে অনলাইনে পেমেন্ট করতে হবে। বাকি <strong>{formatBDT(price * qty)}</strong> ডেলিভারির সময় ক্যাশে দেবেন।
+                </div>
+              )}
               <Button
                 type="submit"
                 size="lg"
@@ -218,7 +287,9 @@ export default function PublicOfferLandingPage() {
                 disabled={submitting}
               >
                 {submitting
-                  ? "Placing Order..."
+                  ? "Processing..."
+                  : codAdvanceOn && deliveryFee > 0
+                  ? `Pay Delivery Charge (${formatBDT(deliveryFee)}) & Confirm COD`
                   : `${offer.ctaText || "Order Now"} — ${formatBDT(total)}`}
               </Button>
             </form>

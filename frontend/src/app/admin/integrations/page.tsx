@@ -594,19 +594,68 @@ export default function IntegrationsPage() {
 
               {tab === "email" && (
                 <>
+                  <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-2 p-3.5 rounded-xl bg-indigo-50/50 border border-indigo-100">
+                    <div>
+                      <div className="text-xs font-bold text-slate-900">
+                        Enable Automatic Order Confirmation &amp; Invoice Emails
+                      </div>
+                      <div className="text-[11px] text-slate-500">
+                        Sends branded confirmation message + printable HTML Invoice attachment when an order is placed or paid.
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2.5">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setField("enabled", true);
+                          setField("host", "smtp.gmail.com");
+                          setField("port", 465);
+                          setField("fromName", "Easy Bazar");
+                          toast.info("Gmail SMTP preset filled — enter your Gmail & 16-char App Password, then click Save!");
+                        }}
+                      >
+                        Use Gmail SMTP Preset
+                      </Button>
+                      <Switch
+                        checked={section.enabled !== undefined ? !!section.enabled : true}
+                        onCheckedChange={(v) => setField("enabled", v)}
+                      />
+                    </div>
+                  </div>
                   <div className="space-y-1">
-                    <Label>SMTP Server</Label>
+                    <Label>SMTP Server *</Label>
                     <Input
                       value={section.host || ""}
                       onChange={(e) => setField("host", e.target.value)}
+                      placeholder="smtp.gmail.com"
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label>Port</Label>
+                    <Label>Port * (465 for SSL / 587 for TLS)</Label>
                     <Input
                       type="number"
-                      value={section.port || 587}
+                      value={section.port || 465}
                       onChange={(e) => setField("port", Number(e.target.value))}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label>SMTP Username / Gmail Address *</Label>
+                    <Input
+                      type="email"
+                      value={section.user || ""}
+                      onChange={(e) => setField("user", e.target.value)}
+                      placeholder="yourstore@gmail.com"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label>SMTP Password / Gmail App Password *</Label>
+                    <Input
+                      type="password"
+                      value={section.pass || ""}
+                      onChange={(e) => setField("pass", e.target.value)}
+                      placeholder="16-character Google App Password"
                     />
                   </div>
                   <div className="space-y-1">
@@ -614,6 +663,7 @@ export default function IntegrationsPage() {
                     <Input
                       value={section.fromName || ""}
                       onChange={(e) => setField("fromName", e.target.value)}
+                      placeholder="Easy Bazar"
                     />
                   </div>
                   <div className="space-y-1">
@@ -621,8 +671,12 @@ export default function IntegrationsPage() {
                     <Input
                       value={section.fromEmail || ""}
                       onChange={(e) => setField("fromEmail", e.target.value)}
+                      placeholder="yourstore@gmail.com"
                     />
                   </div>
+                  <p className="sm:col-span-2 text-[11px] text-slate-500">
+                    Tip for Gmail: Turn on 2-Step Verification in your Google Account → search <strong>App Passwords</strong> → generate a 16-character password and paste it in SMTP Password above.
+                  </p>
                 </>
               )}
 

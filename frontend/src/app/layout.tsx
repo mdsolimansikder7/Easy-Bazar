@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Plus_Jakarta_Sans, Hind_Siliguri } from "next/font/google";
+import { Plus_Jakarta_Sans, Noto_Sans_Bengali } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "@/context/AuthContext";
 import { CartProvider } from "@/context/CartContext";
@@ -12,7 +12,7 @@ const jakarta = Plus_Jakarta_Sans({
   display: "swap",
 });
 
-const hindSiliguri = Hind_Siliguri({
+const notoBengali = Noto_Sans_Bengali({
   subsets: ["bengali", "latin"],
   weight: ["400", "500", "600", "700"],
   variable: "--font-bangla",
@@ -35,7 +35,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${jakarta.variable} ${hindSiliguri.variable}`}>
+    <html lang="en" className={`${jakarta.variable} ${notoBengali.variable}`}>
       <body className="antialiased bg-[#F5F7FB] text-slate-900 selection:bg-indigo-100 selection:text-indigo-900">
         <AuthProvider>
           <CartProvider>

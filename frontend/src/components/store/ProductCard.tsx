@@ -1,0 +1,205 @@
+"use client";
+
+import React from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Heart, Package, ShoppingCart, Star } from "lucide-react";
+import { useCart } from "@/context/CartContext";
+import { formatBDT } from "@/lib/api";
+import { cn } from "@/lib/utils";
+
+export function ProductCard({
+  product,
+  horizontal = false,
+  shopSettings,
+  primaryColor,
+}: {
+  product: any;
+  horizontal?: boolean;
+  shopSettings?: any;
+  primaryColor?: string;
+}) {
+  const router = useRouter();
+  const { addItem, wishlist, toggleWishlist } = useCart();
+  const isWished = wishlist.includes(product._id);
+  const isBangla = (shopSettings?.buttonLanguage || "").includes("Bangla");
+  const isBuyNowPrimary = shopSettings?.cardButtonAction === "Buy Now";
+  const addLabel = isBangla ? "কার্টে যোগ করুন" : "Add To Cart";
+  const buyLabel = isBangla ? "এখনই কিনুন" : "Buy Now";
+  const accent = primaryColor || "#4F46E5";
+
+  const sellPrice = product.salePrice || product.regularPrice || 0;
+  const hasDiscount = product.salePrice && product.regularPrice > product.salePrice;
+  const discountPct = hasDiscount
+    ? Math.round(((product.regularPrice - product.salePrice) / product.regularPrice) * 100)
+    : 0;
+  const img = product.images?.[0] || "";
+  const defaultVariant = product.variations?.[0]?.options?.[0]?.name || "";
+
+  const handleAdd = () => {
+    addItem({
+      productId: product._id,
+      slug: product.slug,
+      name: product.name,
+      variant: defaultVariant,
+      image: img,
+      unitPrice: sellPrice,
+    });
+  };
+
+  const handleBuyNow = () => {
+    handleAdd();
+    router.push("/checkout");
+  };
+
+  if (horizontal) {
+    return (
+      <div className="eb-card eb-card-hover p-4 flex flex-col sm:flex-row gap-4 relative">
+        {product.topSelling && (
+          <span className="absolute top-3 right-3 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-600 border border-rose-200/80 text-[10.5px] font-semibold">
+            <Star className="w-3 h-3 fill-rose-500 text-rose-500" /> Best Selling
+          </span>
+        )}
+        <Link
+          href={`/products/${product.slug}`}
+          className="w-full sm:w-36 aspect-square rounded-xl bg-slate-50 border border-slate-100 overflow-hidden flex items-center justify-center shrink-0"
+        >
+          {img ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={img}
+              alt={product.name}
+              className="w-full h-full object-cover hover:scale-105 transition-transform duration-200"
+            />
+          ) : (
+            <Package className="w-10 h-10 text-slate-300" />
+          )}
+        </Link>
+        <div className="flex-1 flex flex-col justify-between min-w-0">
+          <div>
+            <Link
+              href={`/products/${product.slug}`}
+              className="text-sm font-bold text-slate-900 hover:text-indigo-600 transition-colors line-clamp-2 pr-20"
+            >
+              {product.name}
+            </Link>
+            {product.shortDescription && (
+              <p className="text-xs text-slate-500 line-clamp-2 mt-1">
+                {product.shortDescription}
+              </p>
+            )}
+            <div className="mt-2.5 flex items-baseline gap-2">
+              <span className="text-lg font-bold text-indigo-600">{formatBDT(sellPrice)}</span>
+              {hasDiscount && (
+                <span className="text-xs line-through text-slate-400">
+                  {formatBDT(product.regularPrice)}
+                </span>
+              )}
+              {discountPct > 0 && (
+                <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded">
+                  -{discountPct}%
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div className="mt-3.5 flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleAdd}
+              className="flex-1 h-9 px-3 rounded-xl border border-indigo-200 bg-white text-indigo-700 hover:bg-indigo-50 text-xs font-semibold transition-colors cursor-pointer"
+            >
+              {addLabel}
+            </button>
+            <button
+              type="button"
+              onClick={handleBuyNow}
+              style={{ backgroundColor: accent }}
+              className="flex-1 h-9 px-3 rounded-xl text-white hover:opacity-90 text-xs font-semibold shadow-xs transition-opacity cursor-pointer"
+            >
+              {buyLabel}
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="eb-card eb-card-hover p-3 flex flex-col group relative">
+      {/* Top Badges */}
+      <div className="absolute top-4 left-4 z-10 flex flex-col gap-1">
+        {discountPct > 0 && (
+          <span className="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-bold shadow-xs">
+            -{discountPct}%
+          </span>
+        )}
+        {product.topSelling && (
+          <span className="px-2 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-semibold shadow-xs">
+            Best Selling
+          </span>
+        )}
+      </div>
+
+      {/* Wishlist Heart */}
+      <button
+        type="button"
+        onClick={() => toggleWishlist(product._id)}
+        aria-label="Add to wishlist"
+        className={cn(
+          "absolute top-4 right-4 z-10 w-8 h-8 rounded-full bg-white/90 backdrop-blur-xs border border-slate-200/80 flex items-center justify-center transition-colors cursor-pointer",
+          isWished ? "text-rose-600" : "text-slate-400 hover:text-rose-500"
+        )}
+      >
+        <Heart className={cn("w-4 h-4", isWished && "fill-rose-500")} />
+      </button>
+
+      {/* Product Image */}
+      <Link
+        href={`/products/${product.slug}`}
+        className="w-full aspect-square rounded-xl bg-slate-50 border border-slate-100 overflow-hidden flex items-center justify-center mb-3"
+      >
+        {img ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={img}
+            alt={product.name}
+            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
+          />
+        ) : (
+          <Package className="w-10 h-10 text-slate-300" />
+        )}
+      </Link>
+
+      {/* Title */}
+      <Link
+        href={`/products/${product.slug}`}
+        className="text-[13.5px] font-semibold text-slate-900 hover:text-indigo-600 transition-colors line-clamp-2 min-h-[2.5rem] leading-snug"
+      >
+        {product.name}
+      </Link>
+
+      {/* Price */}
+      <div className="mt-2 flex items-baseline gap-2">
+        <span className="text-[15px] font-bold text-indigo-600">{formatBDT(sellPrice)}</span>
+        {hasDiscount && (
+          <span className="text-xs line-through text-slate-400">
+            {formatBDT(product.regularPrice)}
+          </span>
+        )}
+      </div>
+
+      {/* Add To Cart / Buy Now Button */}
+      <button
+        type="button"
+        onClick={isBuyNowPrimary ? handleBuyNow : handleAdd}
+        disabled={product.stock <= 0}
+        style={isBuyNowPrimary && product.stock > 0 ? { backgroundColor: accent, color: "#fff", borderColor: accent } : undefined}
+        className="mt-3 w-full h-9 rounded-xl border border-indigo-200 bg-indigo-50/40 text-indigo-700 hover:bg-indigo-600 hover:text-white hover:border-indigo-600 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
+      >
+        <ShoppingCart className="w-3.5 h-3.5" />
+        {product.stock <= 0 ? "Out of Stock" : isBuyNowPrimary ? buyLabel : addLabel}
+      </button>
+    </div>
+  );
+}

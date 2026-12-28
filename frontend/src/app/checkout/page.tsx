@@ -1,0 +1,393 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import Link from "next/link";
+import { CheckCircle2, Minus, Package, Plus, ShoppingBag, Trash2, Truck } from "lucide-react";
+import { apiFetch, formatBDT } from "@/lib/api";
+import { StoreShell } from "@/components/store/StoreShell";
+import { useCart } from "@/context/CartContext";
+import { Button, Checkbox, Input, Label, Textarea } from "@/components/kit";
+import { toast } from "sonner";
+import { cn } from "@/lib/utils";
+
+export default function CheckoutPage() {
+  const { items, subtotal, updateQty, removeItem, clearCart } = useCart();
+  const [bootstrap, setBootstrap] = useState<any>(null);
+
+  const [customerName, setCustomerName] = useState("");
+  const [customerPhone, setCustomerPhone] = useState("");
+  const [deliveryAddress, setDeliveryAddress] = useState("");
+  const [customerNote, setCustomerNote] = useState("");
+  const [deliveryZone, setDeliveryZone] = useState("Inside Dhaka City");
+  const [paymentMethod, setPaymentMethod] = useState("Cash on Delivery (COD)");
+  const [couponInput, setCouponInput] = useState("");
+  const [appliedCoupon, setAppliedCoupon] = useState<{ code: string; discount: number } | null>(null);
+  const [agreed, setAgreed] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [placedOrder, setPlacedOrder] = useState<any>(null);
+
+  useEffect(() => {
+    apiFetch("/api/store/bootstrap").then(setBootstrap);
+  }, []);
+
+  const shippingCfg = bootstrap?.settings?.shipping || {
+    insideDhakaFee: 60,
+    outsideDhakaFee: 120,
+    freeDeliveryMin: 2000,
+    insideDhakaEta: "24 hours",
+    outsideDhakaEta: "48–72 hours",
+  };
+  const checkoutCfg = bootstrap?.settings?.checkout || {};
+
+  const freeMin = Number(shippingCfg.freeDeliveryMin || 0);
+  const baseFee =
+    deliveryZone === "Inside Dhaka City"
+      ? Number(shippingCfg.insideDhakaFee ?? 60)
+      : Number(shippingCfg.outsideDhakaFee ?? 120);
+  const deliveryCharge = freeMin > 0 && subtotal >= freeMin ? 0 : baseFee;
+  const discount = appliedCoupon?.discount || 0;
+  const total = Math.max(0, subtotal + deliveryCharge - discount);
+
+  const applyCoupon = async () => {
+    if (!couponInput.trim()) return;
+    try {
+      const res = await apiFetch<{ code: string; discount: number }>("/api/store/coupons/validate", {
+        method: "POST",
+        body: JSON.stringify({ code: couponInput, subtotal }),
+      });
+      setAppliedCoupon({ code: res.code, discount: res.discount });
+      toast.success(`Coupon ${res.code} applied (-${formatBDT(res.discount)})`);
+    } catch (err: any) {
+      toast.error(err.message);
+    }
+  };
+
+  const placeOrder = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!items.length) return toast.error("Your cart is empty");
+    if (!agreed) return toast.error("Please agree to Terms & Conditions");
+    setSubmitting(true);
+    try {
+      const res = await apiFetch<{ order: any }>("/api/store/orders", {
+        method: "POST",
+        body: JSON.stringify({
+          items,
+          customerName,
+          customerPhone,
+          deliveryAddress,
+          deliveryZone,
+          customerNote,
+          paymentMethod,
+          couponCode: appliedCoupon?.code || "",
+          discount,
+        }),
+      });
+      setPlacedOrder(res.order);
+      clearCart();
+      toast.success(`Order ${res.order.orderNumber} placed successfully!`);
+    } catch (err: any) {
+      toast.error(err.message);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (placedOrder) {
+    return (
+      <StoreShell bootstrapData={bootstrap}>
+        <div className="max-w-lg mx-auto px-4 py-14">
+          <div className="eb-card p-8 text-center space-y-4">
+            <div className="w-14 h-14 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto">
+              <CheckCircle2 className="w-8 h-8" />
+            </div>
+            <h1 className="text-xl font-bold text-slate-900">
+              {checkoutCfg.codHeadline || "Order Placed Successfully!"}
+            </h1>
+            <p className="text-xs text-slate-500 leading-relaxed">
+              {checkoutCfg.codMessage ||
+                "Thank you for shopping with Easy Bazar. Your order is confirmed and will be delivered shortly."}
+            </p>
+            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/70 text-xs space-y-2 text-left">
+              <div className="flex justify-between">
+                <span className="text-slate-500">Order Number</span>
+                <span className="font-bold text-slate-900">{placedOrder.orderNumber}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">Payment Method</span>
+                <span className="font-semibold text-slate-800">{placedOrder.paymentMethod}</span>
+              </div>
+              <div className="flex justify-between pt-2 border-t border-slate-200/70">
+                <span className="text-slate-500">Total Payable</span>
+                <span className="text-base font-bold text-indigo-600">
+                  {formatBDT(placedOrder.total)}
+                </span>
+              </div>
+            </div>
+            <div className="flex flex-wrap justify-center gap-2.5 pt-2">
+              <Button asChild>
+                <Link href={`/track/order?orderNo=${encodeURIComponent(placedOrder.orderNumber)}`}>
+                  <Truck className="w-4 h-4" /> Track Order
+                </Link>
+              </Button>
+              <Button variant="outline" asChild>
+                <Link href="/shop">
+                  <ShoppingBag className="w-4 h-4" /> Continue Shopping
+                </Link>
+              </Button>
+            </div>
+          </div>
+        </div>
+      </StoreShell>
+    );
+  }
+
+  return (
+    <StoreShell bootstrapData={bootstrap}>
+      <form
+        onSubmit={placeOrder}
+        className="max-w-[1200px] mx-auto px-4 py-8 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start"
+      >
+        {/* Left Column: Steps 1, 2, 3 */}
+        <div className="lg:col-span-7 space-y-5">
+          {/* 1 Delivery Information */}
+          <div className="eb-card p-6 space-y-4">
+            <div className="flex items-center gap-2.5">
+              <span className="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-bold flex items-center justify-center">
+                1
+              </span>
+              <h2 className="text-base font-bold text-slate-900">Delivery Information</h2>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div className="space-y-1">
+                <Label>Your full name *</Label>
+                <Input
+                  required
+                  value={customerName}
+                  onChange={(e) => setCustomerName(e.target.value)}
+                  placeholder="আপনার নাম লিখুন"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label>Phone number *</Label>
+                <Input
+                  required
+                  type="tel"
+                  value={customerPhone}
+                  onChange={(e) => setCustomerPhone(e.target.value)}
+                  placeholder="017XXXXXXXX"
+                />
+              </div>
+              <div className="sm:col-span-2 space-y-1">
+                <Label>Full delivery address *</Label>
+                <Textarea
+                  required
+                  rows={2}
+                  value={deliveryAddress}
+                  onChange={(e) => setDeliveryAddress(e.target.value)}
+                  placeholder="House #, Road #, Area, District"
+                />
+              </div>
+              <div className="sm:col-span-2 space-y-1">
+                <Label>Order notes (optional)</Label>
+                <Input
+                  value={customerNote}
+                  onChange={(e) => setCustomerNote(e.target.value)}
+                  placeholder="Special instructions for the delivery rider"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* 2 Delivery Zone */}
+          <div className="eb-card p-6 space-y-4">
+            <div className="flex items-center gap-2.5">
+              <span className="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-bold flex items-center justify-center">
+                2
+              </span>
+              <h2 className="text-base font-bold text-slate-900">Delivery Zone</h2>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {[
+                {
+                  id: "Inside Dhaka City",
+                  label: "Inside Dhaka",
+                  eta: shippingCfg.insideDhakaEta || "24 hours",
+                  fee: shippingCfg.insideDhakaFee ?? 60,
+                },
+                {
+                  id: "Outside Dhaka City",
+                  label: "Outside Dhaka",
+                  eta: shippingCfg.outsideDhakaEta || "48–72 hours",
+                  fee: shippingCfg.outsideDhakaFee ?? 120,
+                },
+              ].map((z) => {
+                const active = deliveryZone === z.id;
+                return (
+                  <button
+                    key={z.id}
+                    type="button"
+                    onClick={() => setDeliveryZone(z.id)}
+                    className={cn(
+                      "p-4 rounded-xl border text-left flex items-center justify-between transition-all cursor-pointer",
+                      active
+                        ? "border-indigo-500 bg-indigo-50/70 ring-1 ring-indigo-500/20"
+                        : "border-slate-200 bg-white hover:bg-slate-50"
+                    )}
+                  >
+                    <div>
+                      <div className="text-xs font-bold text-slate-900">{z.label}</div>
+                      <div className="text-[11px] text-slate-500">{z.eta}</div>
+                    </div>
+                    <span className="text-sm font-bold text-indigo-700">{formatBDT(z.fee)}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* 3 Payment Method */}
+          <div className="eb-card p-6 space-y-4">
+            <div className="flex items-center gap-2.5">
+              <span className="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-bold flex items-center justify-center">
+                3
+              </span>
+              <h2 className="text-base font-bold text-slate-900">Payment Method</h2>
+            </div>
+            <div className="p-4 rounded-xl border border-indigo-500 bg-indigo-50/60">
+              <div className="text-xs font-bold text-slate-900">{paymentMethod}</div>
+              <div className="text-[11px] text-slate-600 mt-0.5">
+                Pay cash when you receive the product at your doorstep.
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Right Column: 4 Review Your Order */}
+        <div className="lg:col-span-5 eb-card p-6 space-y-4 sticky top-24">
+          <div className="flex items-center gap-2.5">
+            <span className="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-bold flex items-center justify-center">
+              4
+            </span>
+            <h2 className="text-base font-bold text-slate-900">Review Your Order</h2>
+          </div>
+
+          <div className="divide-y divide-slate-100 max-h-64 overflow-y-auto">
+            {items.length === 0 ? (
+              <div className="py-8 text-center text-xs text-slate-400">
+                No items in cart.{" "}
+                <Link href="/shop" className="text-indigo-600 font-semibold hover:underline">
+                  Shop now
+                </Link>
+              </div>
+            ) : (
+              items.map((it) => (
+                <div key={it.productId + (it.variant || "")} className="py-3 flex items-center gap-3">
+                  <div className="w-12 h-12 rounded-lg bg-slate-50 border border-slate-100 overflow-hidden shrink-0 flex items-center justify-center">
+                    {it.image ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={it.image} alt={it.name} className="w-full h-full object-cover" />
+                    ) : (
+                      <Package className="w-4 h-4 text-slate-300" />
+                    )}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="text-xs font-semibold text-slate-900 truncate">{it.name}</div>
+                    <div className="text-[11px] text-slate-500">
+                      {it.variant ? `${it.variant} • ` : ""}
+                      {formatBDT(it.unitPrice)}
+                    </div>
+                    <div className="mt-1 inline-flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => updateQty(it.productId, it.variant, -1)}
+                        className="w-5 h-5 rounded border border-slate-200 flex items-center justify-center"
+                      >
+                        <Minus className="w-3 h-3" />
+                      </button>
+                      <span className="w-5 text-center text-xs font-semibold">{it.qty}</span>
+                      <button
+                        type="button"
+                        onClick={() => updateQty(it.productId, it.variant, 1)}
+                        className="w-5 h-5 rounded border border-slate-200 flex items-center justify-center"
+                      >
+                        <Plus className="w-3 h-3" />
+                      </button>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-xs font-bold text-slate-900">
+                      {formatBDT(it.unitPrice * it.qty)}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => removeItem(it.productId, it.variant)}
+                      className="text-slate-400 hover:text-rose-600 mt-1 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+
+          {/* Coupon Code */}
+          {bootstrap?.settings?.couponSettings?.showCouponBoxAtCheckout !== false && (
+            <div className="flex gap-2 pt-2 border-t border-slate-100">
+              <Input
+                value={couponInput}
+                onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                placeholder="ENTER COUPON CODE (e.g. EASY10)"
+                className="text-xs uppercase"
+              />
+              <Button type="button" variant="outline" onClick={applyCoupon}>
+                Apply
+              </Button>
+            </div>
+          )}
+
+          {/* Totals */}
+          <div className="space-y-1.5 pt-2 border-t border-slate-100 text-xs">
+            <div className="flex justify-between text-slate-600">
+              <span>Subtotal</span>
+              <span className="font-semibold">{formatBDT(subtotal)}</span>
+            </div>
+            <div className="flex justify-between text-slate-600">
+              <span>Delivery Charge</span>
+              <span className="font-semibold">
+                {deliveryCharge === 0 ? "FREE" : formatBDT(deliveryCharge)}
+              </span>
+            </div>
+            {discount > 0 && (
+              <div className="flex justify-between text-emerald-700 font-medium">
+                <span>Discount ({appliedCoupon?.code})</span>
+                <span>-{formatBDT(discount)}</span>
+              </div>
+            )}
+            <div className="flex justify-between items-center pt-2 border-t border-slate-200/80 text-sm">
+              <span className="font-bold text-slate-900">Total</span>
+              <span className="text-xl font-bold text-indigo-600">{formatBDT(total)}</span>
+            </div>
+          </div>
+
+          <label className="flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
+            <Checkbox checked={agreed} onCheckedChange={(v) => setAgreed(!!v)} />I agree to the{" "}
+            <Link href="/page/return-policy" className="text-indigo-600 hover:underline">
+              Terms &amp; Privacy Policy
+            </Link>
+          </label>
+
+          <Button type="submit" size="lg" className="w-full" disabled={submitting || !items.length}>
+            {submitting ? "Placing Order..." : `Place Order · ${formatBDT(total)}`}
+          </Button>
+
+          <div className="text-center">
+            <Link href="/shop" className="text-xs font-medium text-slate-500 hover:text-indigo-600">
+              ← Continue Shopping
+            </Link>
+          </div>
+        </div>
+      </form>
+    </StoreShell>
+  );
+}

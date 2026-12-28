@@ -30,6 +30,10 @@ export default function CustomerProfileLoginPage() {
   const [password, setPassword] = useState("");
   const [avatar, setAvatar] = useState("");
   const [customer, setCustomer] = useState<CustomerProfile | null>(null);
+  const [googleClientId, setGoogleClientId] = useState<string>(
+    process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || ""
+  );
+  const [googleReady, setGoogleReady] = useState(false);
 
   useEffect(() => {
     try {
@@ -42,7 +46,36 @@ export default function CustomerProfileLoginPage() {
     } catch {
       // ignore
     }
+
+    apiFetch<any>("/api/store/bootstrap")
+      .then((b) => {
+        const cid = b?.settings?.googleSignIn?.clientId || "";
+        if (cid) setGoogleClientId(cid);
+      })
+      .catch(() => {});
   }, []);
+
+  // Load Google Identity Services SDK when Client ID is available
+  useEffect(() => {
+    if (!googleClientId || typeof window === "undefined") return;
+    if ((window as any).google?.accounts?.oauth2) {
+      setGoogleReady(true);
+      return;
+    }
+    const scriptId = "google-gsi-script";
+    let script = document.getElementById(scriptId) as HTMLScriptElement | null;
+    if (!script) {
+      script = document.createElement("script");
+      script.id = scriptId;
+      script.src = "https://accounts.google.com/gsi/client";
+      script.async = true;
+      script.defer = true;
+      script.onload = () => setGoogleReady(true);
+      document.head.appendChild(script);
+    } else {
+      script.onload = () => setGoogleReady(true);
+    }
+  }, [googleClientId]);
 
   const persistCustomer = (profile: CustomerProfile | null) => {
     if (profile) {
@@ -140,16 +173,61 @@ export default function CustomerProfileLoginPage() {
   };
 
   const handleGoogleSignIn = () => {
-    const profile: CustomerProfile = {
-      name: "Google Customer",
-      phone: "01711000000",
-      email: "customer@gmail.com",
-      avatar: "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=160&q=80",
-    };
-    persistCustomer(profile);
-    syncProfileToBackend(profile);
-    toast.success("Signed in with Google!");
-    router.push("/account");
+    if (!googleClientId) {
+      toast.error(
+        "Google Sign-In is not configured yet. Please add your Google OAuth Client ID in Admin → Integrations → Google Sign-In."
+      );
+      return;
+    }
+
+    const googleOAuth = (window as any).google?.accounts?.oauth2;
+    if (!googleOAuth) {
+      toast.error("Google Sign-In is still loading. Please try again in a moment.");
+      return;
+    }
+
+    setSubmitting(true);
+    const tokenClient = googleOAuth.initTokenClient({
+      client_id: googleClientId,
+      scope: "openid email profile",
+      prompt: "select_account",
+      callback: async (tokenResp: any) => {
+        try {
+          if (tokenResp?.error || !tokenResp?.access_token) {
+            toast.error(tokenResp?.error_description || "Google sign-in was cancelled.");
+            return;
+          }
+
+          const res = await apiFetch<any>("/api/store/auth/google", {
+            method: "POST",
+            body: JSON.stringify({ accessToken: tokenResp.access_token }),
+          });
+
+          if (res?.isAdmin && res?.token) {
+            setStoredToken(res.token);
+            await refreshUser();
+            toast.success(`Welcome back, ${res.user?.fullName || "Admin"}!`);
+            router.replace("/admin/dashboard");
+            return;
+          }
+
+          if (res?.customer) {
+            persistCustomer(res.customer);
+            toast.success(`Signed in as ${res.customer.email}`);
+            router.push("/account");
+          }
+        } catch (err: any) {
+          toast.error(err?.message || "Google sign-in failed.");
+        } finally {
+          setSubmitting(false);
+        }
+      },
+      error_callback: () => {
+        setSubmitting(false);
+      },
+    });
+
+    tokenClient.requestAccessToken();
   };
 
   return (

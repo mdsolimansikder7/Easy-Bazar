@@ -17,6 +17,9 @@ import {
   LandingPage,
 } from "../models/ContentModels.js";
 import { SiteSettings, IntegrationSettings } from "../models/SystemModels.js";
+import AdminUser from "../models/AdminUser.js";
+import Role from "../models/Role.js";
+import { signAdminJwt } from "../config/auth.js";
 import { logAudit } from "../utils/helpers.js";
 
 const router = express.Router();
@@ -109,6 +112,16 @@ router.get("/bootstrap", async (req, res) => {
         sliderOptions: settings?.sliderOptions || { enabled: true, autoPlay: true, showArrows: true, showDots: true, delayMs: 4500 },
         comboCarousel: settings?.comboCarousel || { title: "Combo Offers", placement: "Before Wide Banner" },
         couponSettings: settings?.couponSettings || { showCouponBoxAtCheckout: true },
+        googleSignIn: {
+          enabled:
+            !!(integrations?.googleSignIn?.enabled && integrations?.googleSignIn?.clientId) ||
+            !!process.env.GOOGLE_CLIENT_ID,
+          clientId: (
+            integrations?.googleSignIn?.clientId ||
+            process.env.GOOGLE_CLIENT_ID ||
+            ""
+          ).trim(),
+        },
       },
     });
   } catch (err) {
@@ -562,10 +575,9 @@ router.post("/payments/sslcommerz/init", async (req, res) => {
       return res.status(400).json({ error: "SSLCommerz is not enabled or configured." });
     }
 
-    const backendBase =
-      process.env.BETTER_AUTH_URL ||
-      (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:5000");
-    const cleanBackend = backendBase.replace(/\/$/, "");
+    const proto = String(req.headers["x-forwarded-proto"] || req.protocol || "https").split(",")[0].trim();
+    const host = String(req.headers["x-forwarded-host"] || req.get("host") || "localhost:5000").split(",")[0].trim();
+    const cleanBackend = `${proto}://${host}`;
     const cleanFrontend = (
       frontendOrigin ||
       (process.env.FRONTEND_URL || "http://localhost:3000").split(",")[0]
@@ -656,7 +668,7 @@ router.all("/payments/sslcommerz/success/:orderNumber", async (req, res) => {
 
   return res.redirect(
     302,
-    `${String(redirectBase).replace(/\/$/, "")}/checkout?payment=success&orderNo=${encodeURIComponent(
+    `${String(redirectBase).replace(/\/$/, "")}/payment/success?gateway=sslcommerz&orderNo=${encodeURIComponent(
       orderNumber
     )}`
   );
@@ -669,7 +681,7 @@ router.all("/payments/sslcommerz/fail/:orderNumber", async (req, res) => {
     (process.env.FRONTEND_URL || "http://localhost:3000").split(",")[0].trim();
   return res.redirect(
     302,
-    `${String(redirectBase).replace(/\/$/, "")}/checkout?payment=failed&orderNo=${encodeURIComponent(
+    `${String(redirectBase).replace(/\/$/, "")}/payment/failed?gateway=sslcommerz&orderNo=${encodeURIComponent(
       orderNumber
     )}`
   );
@@ -682,7 +694,7 @@ router.all("/payments/sslcommerz/cancel/:orderNumber", async (req, res) => {
     (process.env.FRONTEND_URL || "http://localhost:3000").split(",")[0].trim();
   return res.redirect(
     302,
-    `${String(redirectBase).replace(/\/$/, "")}/checkout?payment=cancelled&orderNo=${encodeURIComponent(
+    `${String(redirectBase).replace(/\/$/, "")}/payment/cancelled?gateway=sslcommerz&orderNo=${encodeURIComponent(
       orderNumber
     )}`
   );
@@ -701,10 +713,9 @@ router.post("/payments/aamarpay/init", async (req, res) => {
       return res.status(400).json({ error: "aamarPay is not enabled or configured." });
     }
 
-    const backendBase =
-      process.env.BETTER_AUTH_URL ||
-      (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:5000");
-    const cleanBackend = backendBase.replace(/\/$/, "");
+    const proto = String(req.headers["x-forwarded-proto"] || req.protocol || "https").split(",")[0].trim();
+    const host = String(req.headers["x-forwarded-host"] || req.get("host") || "localhost:5000").split(",")[0].trim();
+    const cleanBackend = `${proto}://${host}`;
     const cleanFrontend = (
       frontendOrigin ||
       (process.env.FRONTEND_URL || "http://localhost:3000").split(",")[0]
@@ -821,7 +832,7 @@ router.all("/payments/aamarpay/success/:orderNumber", async (req, res) => {
 
   return res.redirect(
     302,
-    `${String(redirectBase).replace(/\/$/, "")}/checkout?payment=success&gateway=aamarpay&orderNo=${encodeURIComponent(
+    `${String(redirectBase).replace(/\/$/, "")}/payment/success?gateway=aamarpay&orderNo=${encodeURIComponent(
       orderNumber
     )}`
   );
@@ -834,7 +845,7 @@ router.all("/payments/aamarpay/fail/:orderNumber", async (req, res) => {
     (process.env.FRONTEND_URL || "http://localhost:3000").split(",")[0].trim();
   return res.redirect(
     302,
-    `${String(redirectBase).replace(/\/$/, "")}/checkout?payment=failed&gateway=aamarpay&orderNo=${encodeURIComponent(
+    `${String(redirectBase).replace(/\/$/, "")}/payment/failed?gateway=aamarpay&orderNo=${encodeURIComponent(
       orderNumber
     )}`
   );
@@ -847,10 +858,124 @@ router.all("/payments/aamarpay/cancel/:orderNumber", async (req, res) => {
     (process.env.FRONTEND_URL || "http://localhost:3000").split(",")[0].trim();
   return res.redirect(
     302,
-    `${String(redirectBase).replace(/\/$/, "")}/checkout?payment=cancelled&gateway=aamarpay&orderNo=${encodeURIComponent(
+    `${String(redirectBase).replace(/\/$/, "")}/payment/cancelled?gateway=aamarpay&orderNo=${encodeURIComponent(
       orderNumber
     )}`
   );
+});
+
+// ==================== REAL GOOGLE OAUTH SIGN-IN ====================
+router.post("/auth/google", async (req, res) => {
+  try {
+    const { accessToken, credential } = req.body || {};
+    if (!accessToken && !credential) {
+      return res.status(400).json({ error: "Google token is required." });
+    }
+
+    let gUser = null;
+    if (accessToken) {
+      const r = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
+        headers: { Authorization: `Bearer ${accessToken}` },
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!r.ok) return res.status(401).json({ error: "Invalid or expired Google access token." });
+      gUser = await r.json();
+    } else if (credential) {
+      const r = await fetch(
+        `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`,
+        { signal: AbortSignal.timeout(8000) }
+      );
+      if (!r.ok) return res.status(401).json({ error: "Invalid Google ID token." });
+      gUser = await r.json();
+    }
+
+    const email = String(gUser?.email || "").trim().toLowerCase();
+    const name = String(gUser?.name || email.split("@")[0] || "Google User").trim();
+    const picture = String(gUser?.picture || "").trim();
+
+    if (!email) {
+      return res.status(400).json({ error: "Could not retrieve email from Google account." });
+    }
+
+    // 1. Check if this Google email belongs to an Admin / Staff account
+    const adminUser = await AdminUser.findOne({ email });
+    if (adminUser) {
+      if (!adminUser.active) {
+        return res.status(403).json({ error: "This admin account has been deactivated." });
+      }
+      const roleDoc = await Role.findOne({ name: adminUser.role }).lean();
+      const token = signAdminJwt({
+        sub: adminUser._id.toString(),
+        email: adminUser.email,
+        username: adminUser.username,
+        name: adminUser.fullName,
+        role: adminUser.role,
+      });
+
+      const isProd = process.env.NODE_ENV === "production" || !!process.env.VERCEL;
+      res.cookie("eb_jwt", token, {
+        httpOnly: true,
+        sameSite: isProd ? "none" : "lax",
+        secure: isProd,
+        maxAge: 7 * 24 * 60 * 60 * 1000,
+      });
+
+      if (picture && !adminUser.avatar) {
+        adminUser.avatar = picture;
+      }
+      adminUser.lastLoginAt = new Date();
+      await adminUser.save();
+
+      await logAudit({
+        channel: "auth",
+        severity: "Info",
+        action: "ADMIN_LOGIN",
+        details: `${adminUser.fullName} (${adminUser.role}) signed in via Google OAuth`,
+        user: adminUser.fullName,
+        ipAddress: req.ip,
+      });
+
+      return res.json({
+        isAdmin: true,
+        token,
+        user: {
+          id: adminUser._id.toString(),
+          fullName: adminUser.fullName,
+          username: adminUser.username,
+          email: adminUser.email,
+          phone: adminUser.phone,
+          address: adminUser.address,
+          avatar: adminUser.avatar || picture,
+          role: adminUser.role,
+          permissions: roleDoc?.permissions || ["*"],
+        },
+      });
+    }
+
+    // 2. Otherwise sign in / register as a Customer with their real Google email & photo
+    const customer = await Customer.findOneAndUpdate(
+      { email },
+      {
+        $set: { name, email },
+        $setOnInsert: { phone: "", address: "", district: "Dhaka" },
+      },
+      { upsert: true, new: true }
+    ).lean();
+
+    return res.json({
+      isAdmin: false,
+      customer: {
+        name: customer.name || name,
+        email: customer.email || email,
+        phone: customer.phone || "",
+        address: customer.address || "",
+        district: customer.district || "Dhaka",
+        avatar: picture,
+      },
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || "Google sign-in failed." });
+  }
 });
 
 export default router;

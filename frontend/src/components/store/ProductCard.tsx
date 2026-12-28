@@ -126,16 +126,16 @@ export function ProductCard({
   }
 
   return (
-    <div className="eb-card eb-card-hover p-3 flex flex-col group relative">
+    <div className="eb-card eb-card-hover p-2.5 sm:p-3 flex flex-col group relative">
       {/* Top Badges */}
-      <div className="absolute top-4 left-4 z-10 flex flex-col gap-1">
+      <div className="absolute top-3 left-3 sm:top-4 sm:left-4 z-10 flex flex-col gap-1">
         {discountPct > 0 && (
-          <span className="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-bold shadow-xs">
+          <span className="px-1.5 sm:px-2 py-0.5 rounded-full bg-rose-600 text-white text-[9.5px] sm:text-[10px] font-bold shadow-xs">
             -{discountPct}%
           </span>
         )}
         {product.topSelling && (
-          <span className="px-2 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-semibold shadow-xs">
+          <span className="px-1.5 sm:px-2 py-0.5 rounded-full bg-indigo-600 text-white text-[9.5px] sm:text-[10px] font-semibold shadow-xs">
             Best Selling
           </span>
         )}
@@ -147,17 +147,17 @@ export function ProductCard({
         onClick={() => toggleWishlist(product._id)}
         aria-label="Add to wishlist"
         className={cn(
-          "absolute top-4 right-4 z-10 w-8 h-8 rounded-full bg-white/90 backdrop-blur-xs border border-slate-200/80 flex items-center justify-center transition-colors cursor-pointer",
+          "absolute top-3 right-3 sm:top-4 sm:right-4 z-10 w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white/90 backdrop-blur-xs border border-slate-200/80 flex items-center justify-center transition-colors cursor-pointer",
           isWished ? "text-rose-600" : "text-slate-400 hover:text-rose-500"
         )}
       >
-        <Heart className={cn("w-4 h-4", isWished && "fill-rose-500")} />
+        <Heart className={cn("w-3.5 h-3.5 sm:w-4 sm:h-4", isWished && "fill-rose-500")} />
       </button>
 
       {/* Product Image */}
       <Link
         href={`/products/${product.slug}`}
-        className="w-full aspect-square rounded-xl bg-slate-50 border border-slate-100 overflow-hidden flex items-center justify-center mb-3"
+        className="w-full aspect-square rounded-xl bg-slate-50 border border-slate-100 overflow-hidden flex items-center justify-center mb-2.5 sm:mb-3"
       >
         {img ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -167,23 +167,23 @@ export function ProductCard({
             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
           />
         ) : (
-          <Package className="w-10 h-10 text-slate-300" />
+          <Package className="w-9 h-9 sm:w-10 sm:h-10 text-slate-300" />
         )}
       </Link>
 
       {/* Title */}
       <Link
         href={`/products/${product.slug}`}
-        className="text-[13.5px] font-semibold text-slate-900 hover:text-indigo-600 transition-colors line-clamp-2 min-h-[2.5rem] leading-snug"
+        className="text-xs sm:text-[13.5px] font-semibold text-slate-900 hover:text-indigo-600 transition-colors line-clamp-2 min-h-[2.2rem] sm:min-h-[2.5rem] leading-snug"
       >
         {product.name}
       </Link>
 
       {/* Price */}
-      <div className="mt-2 flex items-baseline gap-2">
-        <span className="text-[15px] font-bold text-indigo-600">{formatBDT(sellPrice)}</span>
+      <div className="mt-1.5 sm:mt-2 flex items-baseline gap-1.5 sm:gap-2">
+        <span className="text-sm sm:text-[15px] font-bold text-indigo-600">{formatBDT(sellPrice)}</span>
         {hasDiscount && (
-          <span className="text-xs line-through text-slate-400">
+          <span className="text-[11px] sm:text-xs line-through text-slate-400">
             {formatBDT(product.regularPrice)}
           </span>
         )}
@@ -195,7 +195,7 @@ export function ProductCard({
         onClick={isBuyNowPrimary ? handleBuyNow : handleAdd}
         disabled={product.stock <= 0}
         style={isBuyNowPrimary && product.stock > 0 ? { backgroundColor: accent, color: "#fff", borderColor: accent } : undefined}
-        className="mt-3 w-full h-9 rounded-xl border border-indigo-200 bg-indigo-50/40 text-indigo-700 hover:bg-indigo-600 hover:text-white hover:border-indigo-600 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
+        className="mt-2.5 sm:mt-3 w-full h-8 sm:h-9 rounded-xl border border-indigo-200 bg-indigo-50/40 text-indigo-700 hover:bg-indigo-600 hover:text-white hover:border-indigo-600 text-[11px] sm:text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
       >
         <ShoppingCart className="w-3.5 h-3.5" />
         {product.stock <= 0 ? "Out of Stock" : isBuyNowPrimary ? buyLabel : addLabel}

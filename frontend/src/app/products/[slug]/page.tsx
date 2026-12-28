@@ -142,10 +142,10 @@ export default function ProductDetailPage() {
               </div>
             </div>
 
-            <div className="flex items-baseline gap-3">
-              <span className="text-3xl font-bold text-indigo-600">{formatBDT(sellPrice)}</span>
+            <div className="flex items-baseline gap-2.5 sm:gap-3">
+              <span className="text-2xl sm:text-3xl font-bold text-indigo-600">{formatBDT(sellPrice)}</span>
               {hasDiscount && (
-                <span className="text-base line-through text-slate-400">
+                <span className="text-sm sm:text-base line-through text-slate-400">
                   {formatBDT(product.regularPrice)}
                 </span>
               )}
@@ -215,10 +215,10 @@ export default function ProductDetailPage() {
             </div>
 
             {/* Express Order Row: Buy Now + WhatsApp + Call */}
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5">
               <Button
                 size="lg"
-                className="flex-1 h-11 bg-[#0E1525] hover:bg-slate-800 text-white"
+                className="col-span-2 sm:flex-1 h-11 bg-[#0E1525] hover:bg-slate-800 text-white"
                 disabled={product.stock <= 0}
                 onClick={handleBuyNow}
               >
@@ -228,13 +228,13 @@ export default function ProductDetailPage() {
                 href={waLink}
                 target="_blank"
                 rel="noreferrer"
-                className="h-11 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5"
+                className="h-11 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5"
               >
                 <MessageCircle className="w-4 h-4" /> WhatsApp
               </a>
               <a
                 href="tel:+8801711000000"
-                className="h-11 px-4 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold inline-flex items-center gap-1.5"
+                className="h-11 px-4 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5"
               >
                 <Phone className="w-4 h-4" /> Call
               </a>

@@ -112,7 +112,7 @@ export default function StorefrontHomePage() {
                   See All
                 </Link>
               </div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-4">
                 {list.map((p) => (
                   <ProductCard
                     key={p._id}
@@ -137,34 +137,40 @@ export default function StorefrontHomePage() {
       case "hero":
         if (!sliderOpts.enabled) return null;
         return (
-          <section key={sec._id} className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-            <div className="lg:col-span-8 relative rounded-2xl overflow-hidden bg-[#0E1525] min-h-[260px] sm:min-h-[340px] flex items-center">
+          <section key={sec._id} className="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4">
+            <div className="lg:col-span-8 relative rounded-2xl overflow-hidden bg-[#0E1525] min-h-[205px] sm:min-h-[340px] flex items-center">
               {heroSlides.length > 0 ? (
                 <>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={heroSlides[slideIdx]?.desktopImage}
                     alt={heroSlides[slideIdx]?.title}
-                    className="absolute inset-0 w-full h-full object-cover opacity-55"
+                    className="hidden sm:block absolute inset-0 w-full h-full object-cover opacity-55"
                   />
-                  <div className="relative z-10 p-6 sm:p-10 max-w-lg space-y-3 text-white">
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-500/25 border border-indigo-300/30 text-[11px] font-semibold text-indigo-100">
-                      <Sparkles className="w-3.5 h-3.5" /> {data?.settings?.general?.siteName || "Easy Bazar"}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={heroSlides[slideIdx]?.mobileImage || heroSlides[slideIdx]?.desktopImage}
+                    alt={heroSlides[slideIdx]?.title}
+                    className="sm:hidden absolute inset-0 w-full h-full object-cover opacity-55"
+                  />
+                  <div className="relative z-10 p-5 sm:p-10 max-w-lg space-y-2.5 sm:space-y-3 text-white">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-indigo-500/25 border border-indigo-300/30 text-[10px] sm:text-[11px] font-semibold text-indigo-100">
+                      <Sparkles className="w-3 h-3 sm:w-3.5 sm:h-3.5" /> {data?.settings?.general?.siteName || "Easy Bazar"}
                     </span>
-                    <h1 className="text-2xl sm:text-4xl font-bold tracking-tight leading-tight">
+                    <h1 className="text-xl sm:text-4xl font-bold tracking-tight leading-tight">
                       {heroSlides[slideIdx]?.title}
                     </h1>
-                    <p className="text-xs sm:text-sm text-slate-200">
+                    <p className="text-[11.5px] sm:text-sm text-slate-200 line-clamp-2 sm:line-clamp-none">
                       {data?.settings?.general?.tagline ||
                         "১০০% খাঁটি প্রাকৃতিক মধু, গাওয়া ঘি, সরিষার তেল ও নিরাপদ দৈনন্দিন পণ্য — সারাদেশে দ্রুত হোম ডেলিভারি।"}
                     </p>
-                    <div className="pt-1">
+                    <div className="pt-0.5 sm:pt-1">
                       <Link
                         href={heroSlides[slideIdx]?.link || "/shop"}
                         style={{ backgroundColor: primaryColor }}
-                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-white text-xs font-semibold shadow-md hover:opacity-90 transition-opacity"
+                        className="inline-flex items-center gap-1.5 sm:gap-2 px-4 sm:px-5 py-2 sm:py-2.5 rounded-xl text-white text-xs font-semibold shadow-md hover:opacity-90 transition-opacity"
                       >
-                        Shop Now <ArrowRight className="w-4 h-4" />
+                        Shop Now <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                       </Link>
                     </div>
                   </div>
@@ -292,21 +298,22 @@ export default function StorefrontHomePage() {
       case "featured_categories":
         if (!categories.length) return null;
         return (
-          <section key={sec._id} className="space-y-6">
+          <section key={sec._id} className="space-y-4 sm:space-y-6">
             <div className="text-center space-y-1.5">
-              <h2 className="text-xl font-bold text-slate-900">
+              <h2 className="text-lg sm:text-xl font-bold text-slate-900">
                 {sec.title || "Shop by Categories"}
               </h2>
               <div className="w-12 h-1 rounded-full mx-auto" style={{ backgroundColor: primaryColor }} />
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-4 sm:gap-5">
+            {/* Swipeable horizontal row on mobile, clean grid on tablet/desktop */}
+            <div className="flex overflow-x-auto snap-x snap-mandatory gap-3 pb-1 -mx-1 px-1 sm:mx-0 sm:px-0 sm:grid sm:grid-cols-4 lg:grid-cols-7 sm:gap-5">
               {categories.map((cat) => (
                 <Link
                   key={cat._id}
                   href={`/shop?category=${encodeURIComponent(cat.name)}`}
-                  className="group flex flex-col items-center text-center"
+                  className="group flex flex-col items-center text-center w-[29vw] min-w-[100px] max-w-[130px] shrink-0 snap-start sm:w-auto sm:min-w-0 sm:max-w-none"
                 >
-                  <div className="w-full aspect-square rounded-2xl bg-white border border-slate-200/75 shadow-[0_2px_12px_rgba(15,23,42,0.04)] group-hover:shadow-md group-hover:border-indigo-200 group-hover:-translate-y-0.5 transition-all duration-200 p-3 flex items-center justify-center overflow-hidden">
+                  <div className="w-full aspect-square rounded-2xl bg-white border border-slate-200/75 shadow-[0_2px_12px_rgba(15,23,42,0.04)] group-hover:shadow-md group-hover:border-indigo-200 group-hover:-translate-y-0.5 transition-all duration-200 p-2 sm:p-3 flex items-center justify-center overflow-hidden">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={getCategoryImage(cat)}
@@ -314,7 +321,7 @@ export default function StorefrontHomePage() {
                       className="w-full h-full object-cover rounded-xl group-hover:scale-105 transition-transform duration-200"
                     />
                   </div>
-                  <span className="mt-2.5 text-[13px] font-semibold text-slate-700 group-hover:text-indigo-600 transition-colors line-clamp-1">
+                  <span className="mt-2 text-xs sm:text-[13px] font-semibold text-slate-700 group-hover:text-indigo-600 transition-colors line-clamp-1">
                     {cat.name}
                   </span>
                 </Link>
@@ -532,7 +539,7 @@ export default function StorefrontHomePage() {
 
   return (
     <StoreShell bootstrapData={data}>
-      <div className="max-w-[1320px] mx-auto px-4 pt-5 space-y-12">
+      <div className="max-w-[1320px] mx-auto px-3 sm:px-4 pt-3.5 sm:pt-5 space-y-7 sm:space-y-12">
         {sections.length > 0
           ? sections.map((sec) => renderSection(sec))
           : null}

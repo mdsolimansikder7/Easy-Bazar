@@ -418,23 +418,142 @@ router.get("/orders/track/:orderNumber", async (req, res) => {
   }
 });
 
-// POST /api/store/chat — Customer live chat widget message
+// Helper: Call configured AI provider from Admin -> Integrations -> AI Assistant
+async function generateAiChatReply(aiCfg, storeContext, history, userMessage) {
+  const apiKey = String(aiCfg?.apiKey || process.env.GEMINI_API_KEY || "").trim();
+  if (!apiKey) return null;
+
+  const provider = aiCfg?.provider || "Google Gemini";
+  const model = String(aiCfg?.model || "gemini-2.5-flash").trim();
+  const temperature = Number(aiCfg?.temperature ?? 0.6);
+  const maxTokens = Number(aiCfg?.maxTokens || 512);
+  const personaNote =
+    aiCfg?.persona === "Muslim"
+      ? "Use a warm Islamic greeting (Assalamu Alaikum) only if this is the first reply."
+      : aiCfg?.persona === "Hindu"
+      ? "Use a warm polite greeting (Namaskar) only if this is the first reply."
+      : "Be warm, polite, and concise.";
+
+  const systemPrompt = [
+    aiCfg?.systemPrompt ||
+      "You are the friendly customer support assistant for Easy Bazar, an online organic & daily essentials store in Bangladesh. Reply concisely in the same language the customer uses (Bangla or English).",
+    personaNote,
+    storeContext,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+
+  const recentHistory = (history || []).slice(-8);
+
+  // 1. Google Gemini
+  if (provider.includes("Gemini")) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+      model
+    )}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const contents = recentHistory.map((m) => ({
+      role: m.sender === "customer" ? "user" : "model",
+      parts: [{ text: m.text }],
+    }));
+    if (!contents.length || contents[contents.length - 1].parts[0].text !== userMessage) {
+      contents.push({ role: "user", parts: [{ text: userMessage }] });
+    }
+    const r = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: systemPrompt }] },
+        contents,
+        generationConfig: { temperature, maxOutputTokens: maxTokens },
+      }),
+      signal: AbortSignal.timeout(9000),
+    });
+    const json = await r.json();
+    const text = json?.candidates?.[0]?.content?.parts?.[0]?.text;
+    if (r.ok && text) return text.trim();
+    throw new Error(json?.error?.message || "Gemini API error");
+  }
+
+  // 2. Anthropic Claude
+  if (provider.includes("Claude")) {
+    const messages = recentHistory.map((m) => ({
+      role: m.sender === "customer" ? "user" : "assistant",
+      content: m.text,
+    }));
+    const r = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": apiKey,
+        "anthropic-version": "2023-06-01",
+      },
+      body: JSON.stringify({
+        model,
+        max_tokens: maxTokens,
+        temperature,
+        system: systemPrompt,
+        messages,
+      }),
+      signal: AbortSignal.timeout(9000),
+    });
+    const json = await r.json();
+    const text = json?.content?.[0]?.text;
+    if (r.ok && text) return text.trim();
+    throw new Error(json?.error?.message || "Claude API error");
+  }
+
+  // 3. OpenAI / xAI Grok / Custom OpenAI-compatible
+  const endpoint = provider.includes("Grok")
+    ? "https://api.x.ai/v1/chat/completions"
+    : aiCfg?.customEndpoint?.trim() || "https://api.openai.com/v1/chat/completions";
+
+  const messages = [
+    { role: "system", content: systemPrompt },
+    ...recentHistory.map((m) => ({
+      role: m.sender === "customer" ? "user" : "assistant",
+      content: m.text,
+    })),
+  ];
+
+  const r = await fetch(endpoint, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${apiKey}`,
+    },
+    body: JSON.stringify({
+      model,
+      messages,
+      temperature,
+      max_tokens: maxTokens,
+    }),
+    signal: AbortSignal.timeout(9000),
+  });
+  const json = await r.json();
+  const text = json?.choices?.[0]?.message?.content;
+  if (r.ok && text) return text.trim();
+  throw new Error(json?.error?.message || "OpenAI-compatible API error");
+}
+
+// POST /api/store/chat — Customer live chat widget message (powered by Admin AI Assistant API key)
 router.post("/chat", async (req, res) => {
   try {
     const { customerName = "Store Visitor", customerPhone = "", text = "" } = req.body;
     if (!text.trim()) return res.status(400).json({ error: "Message text required" });
 
+    const cleanName = String(customerName).trim() || "Store Visitor";
+    const cleanPhone = String(customerPhone).trim();
+
     let conv = await ChatConversation.findOne({
       $or: [
-        ...(customerPhone ? [{ customerPhone }] : []),
-        { customerName, ipAddress: req.ip || "127.0.0.1" },
+        ...(cleanPhone ? [{ customerPhone: cleanPhone }] : []),
+        { customerName: cleanName, ipAddress: req.ip || "127.0.0.1" },
       ],
     });
 
     if (!conv) {
       conv = await ChatConversation.create({
-        customerName,
-        customerPhone: customerPhone || "Guest",
+        customerName: cleanName,
+        customerPhone: cleanPhone || "Guest",
         ipAddress: req.ip || "127.0.0.1",
         mode: "ai",
         unreadCount: 1,
@@ -443,17 +562,53 @@ router.post("/chat", async (req, res) => {
         messages: [{ sender: "customer", text: text.trim(), createdAt: new Date() }],
       });
     } else {
+      if (cleanName && cleanName !== "Store Visitor") conv.customerName = cleanName;
+      if (cleanPhone) conv.customerPhone = cleanPhone;
       conv.messages.push({ sender: "customer", text: text.trim(), createdAt: new Date() });
       conv.lastMessage = text.trim();
       conv.lastMessageAt = new Date();
       conv.unreadCount = (conv.unreadCount || 0) + 1;
     }
 
-    // Instant helpful AI auto-reply when conversation is in AI mode
+    // Generate live AI reply using Admin -> Integrations -> AI Assistant API key
     let autoReply = null;
     if (conv.mode === "ai") {
-      autoReply =
-        "ধন্যবাদ Easy Bazar-এ মেসেজ করার জন্য! আমাদের প্রোডাক্টগুলো ১০০% খাঁটি এবং সারাদেশে ক্যাশ অন ডেলিভারিতে পাওয়া যায়। আপনি কোন প্রোডাক্ট বা অর্ডার সম্পর্কে জানতে চান বলুন, আমাদের টিম এখনই সাহায্য করছে।";
+      const [integrations, settings, products] = await Promise.all([
+        IntegrationSettings.findOne({ key: "singleton" }).lean(),
+        SiteSettings.findOne({ key: "singleton" }).lean(),
+        Product.find({ active: true }, { name: 1, salePrice: 1, regularPrice: 1, stock: 1, categories: 1 })
+          .limit(20)
+          .lean(),
+      ]);
+
+      const aiCfg = integrations?.aiAssistant || {};
+      const shipping = settings?.shipping || { insideDhakaFee: 60, outsideDhakaFee: 120 };
+      const catalogLines = products
+        .map(
+          (p) =>
+            `- ${p.name}: ৳${p.salePrice > 0 ? p.salePrice : p.regularPrice} (${
+              p.stock > 0 ? "In stock" : "Out of stock"
+            })`
+        )
+        .join("\n");
+
+      const storeContext = `Store: ${settings?.general?.siteName || "Easy Bazar"}\nDelivery: Inside Dhaka ৳${
+        shipping.insideDhakaFee ?? 60
+      }, Outside Dhaka ৳${shipping.outsideDhakaFee ?? 120}.\nAvailable Products:\n${catalogLines}`;
+
+      if (aiCfg.enabled !== false && (aiCfg.apiKey || process.env.GEMINI_API_KEY)) {
+        try {
+          autoReply = await generateAiChatReply(aiCfg, storeContext, conv.messages, text.trim());
+        } catch (aiErr) {
+          console.error("[Live Chat AI Error]", aiErr.message);
+        }
+      }
+
+      if (!autoReply) {
+        autoReply =
+          "ধন্যবাদ Easy Bazar-এ মেসেজ করার জন্য! আপনার মেসেজটি আমাদের টিমের কাছে পৌঁছেছে। আমাদের কাস্টমার কেয়ার প্রতিনিধি খুব শীঘ্রই উত্তর দেবেন।";
+      }
+
       conv.messages.push({ sender: "ai", text: autoReply, createdAt: new Date() });
       conv.lastMessage = `AI: ${autoReply}`;
     }

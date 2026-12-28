@@ -26,6 +26,7 @@ function ShopContent() {
   const [sort, setSort] = useState("default");
   const [perPage, setPerPage] = useState(16);
   const [view, setView] = useState<"grid" | "list">("grid");
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
   useEffect(() => {
     setQ(searchParams.get("q") || "");
@@ -84,20 +85,28 @@ function ShopContent() {
 
   return (
     <StoreShell bootstrapData={bootstrap}>
-      <div className="max-w-[1320px] mx-auto px-4 py-6 space-y-5">
+      <div className="max-w-[1320px] mx-auto px-3 sm:px-4 py-4 sm:py-6 space-y-4 sm:space-y-5">
         {/* Full-Width Collection / Offer Zone Header Bar */}
-        <div className="eb-card px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="eb-card px-4 sm:px-5 py-3.5 sm:py-4 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-lg font-bold text-slate-900">{pageTitle}</h1>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <h1 className="text-base sm:text-lg font-bold text-slate-900">{pageTitle}</h1>
+            <p className="text-[11px] sm:text-xs text-slate-500 mt-0.5">
               Showing {visibleProducts.length ? 1 : 0}–{visibleProducts.length} of {products.length} results
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+            <button
+              type="button"
+              onClick={() => setMobileFiltersOpen((v) => !v)}
+              className="lg:hidden h-9 px-3 rounded-xl border border-indigo-200 bg-indigo-50/70 text-indigo-700 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <Filter className="w-3.5 h-3.5" />
+              Filters
+            </button>
             <select
               value={sort}
               onChange={(e) => setSort(e.target.value)}
-              className="h-9 rounded-xl border border-slate-200 px-3 text-xs bg-white focus:outline-none focus:border-indigo-500"
+              className="flex-1 sm:flex-none h-9 rounded-xl border border-slate-200 px-2.5 sm:px-3 text-xs bg-white focus:outline-none focus:border-indigo-500"
             >
               <option value="default">Sort: Default</option>
               <option value="popular">Sort: Best Selling</option>
@@ -139,9 +148,14 @@ function ShopContent() {
         </div>
 
         {/* Filter Sidebar + Product Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          {/* Left Filter Sidebar */}
-          <aside className="lg:col-span-3 eb-card p-4 space-y-5 sticky top-28">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-start">
+          {/* Left Filter Sidebar (collapsible on mobile, sticky on desktop) */}
+          <aside
+            className={cn(
+              "lg:col-span-3 eb-card p-4 space-y-5 lg:sticky lg:top-28",
+              mobileFiltersOpen ? "block" : "hidden lg:block"
+            )}
+          >
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <span className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
                 <Filter className="w-3.5 h-3.5 text-indigo-600" /> Filters

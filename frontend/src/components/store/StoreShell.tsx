@@ -77,15 +77,52 @@ export function StoreShell({
     };
   }, []);
 
-  // Floating Live Chat state
+  // Floating Live Chat state (with Pre-Chat Name + Phone form)
   const [chatOpen, setChatOpen] = useState(false);
+  const [chatStarted, setChatStarted] = useState(false);
+  const [chatName, setChatName] = useState("");
+  const [chatPhone, setChatPhone] = useState("");
   const [chatMsg, setChatMsg] = useState("");
+  const [chatSending, setChatSending] = useState(false);
   const [chatMessages, setChatMessages] = useState<any[]>([
     {
       sender: "ai",
       text: "হ্যালো, Easy Bazar-এ স্বাগতম! আপনাকে কিভাবে সহযোগিতা করতে পারি?",
     },
   ]);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("eb_chat_visitor");
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed?.name && parsed?.phone) {
+          setChatName(parsed.name);
+          setChatPhone(parsed.phone);
+          setChatStarted(true);
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const handleStartChat = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!chatName.trim() || !chatPhone.trim()) {
+      toast.error("অনুগ্রহ করে আপনার নাম ও ফোন নম্বর দিন");
+      return;
+    }
+    const cleanPhone = chatPhone.trim().startsWith("+880")
+      ? chatPhone.trim()
+      : `+880${chatPhone.trim().replace(/^0+/, "")}`;
+    setChatPhone(cleanPhone);
+    localStorage.setItem(
+      "eb_chat_visitor",
+      JSON.stringify({ name: chatName.trim(), phone: cleanPhone })
+    );
+    setChatStarted(true);
+  };
 
   // Promotional Popup state
   const [showPopup, setShowPopup] = useState(false);
@@ -130,20 +167,27 @@ export function StoreShell({
 
   const sendChat = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!chatMsg.trim()) return;
+    if (!chatMsg.trim() || chatSending) return;
     const text = chatMsg.trim();
     setChatMessages((prev) => [...prev, { sender: "customer", text }]);
     setChatMsg("");
+    setChatSending(true);
     try {
       const res = await apiFetch<{ reply?: string }>("/api/store/chat", {
         method: "POST",
-        body: JSON.stringify({ text }),
+        body: JSON.stringify({
+          customerName: chatName || customer?.name || "Store Visitor",
+          customerPhone: chatPhone || customer?.phone || "",
+          text,
+        }),
       });
       if (res.reply) {
         setChatMessages((prev) => [...prev, { sender: "ai", text: res.reply }]);
       }
     } catch {
       toast.error("Could not send message right now");
+    } finally {
+      setChatSending(false);
     }
   };
 
@@ -214,10 +258,10 @@ export function StoreShell({
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F5F7FB] text-slate-900 pb-16 lg:pb-0">
+    <div className="min-h-screen flex flex-col bg-[#F5F7FB] text-slate-900 pb-20 lg:pb-0 overflow-x-hidden">
       {/* ==================== DESKTOP & MOBILE HEADER ==================== */}
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-2xs">
-        <div className="max-w-[1320px] mx-auto px-4 h-16 flex items-center justify-between gap-4">
+        <div className="max-w-[1320px] mx-auto px-3 sm:px-4 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-4">
           {/* Mobile Menu Button */}
           <button
             type="button"
@@ -293,20 +337,21 @@ export function StoreShell({
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-xs font-semibold transition-colors cursor-pointer"
+              className="relative inline-flex items-center gap-1.5 px-2.5 lg:px-3 py-1.5 rounded-xl bg-transparent lg:bg-indigo-50 text-slate-800 lg:text-indigo-700 hover:bg-indigo-50 lg:hover:bg-indigo-100 text-xs font-semibold transition-colors cursor-pointer"
+              aria-label="Open Cart"
             >
-              <ShoppingCart className="w-4 h-4" />
-              <span className="hidden sm:inline">Cart</span>
+              <ShoppingCart className="w-5 h-5 lg:w-4 lg:h-4" />
+              <span className="hidden lg:inline">Cart</span>
               <span className="min-w-5 h-5 px-1.5 rounded-full bg-indigo-600 text-white text-[10px] font-bold flex items-center justify-center">
                 {totalItems}
               </span>
             </button>
 
-            {/* Sign In (logged out) OR Customer Dashboard Profile Picture (logged in) */}
+            {/* Sign In / Customer Dashboard Profile Picture — Desktop only (Mobile uses bottom bar ACCOUNT) */}
             {customer ? (
               <Link
                 href="/account"
-                className="inline-flex items-center gap-2 pl-1 pr-3 py-1 rounded-full border border-slate-200/90 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 hover:text-indigo-700 transition-colors"
+                className="hidden lg:inline-flex items-center gap-2 pl-1 pr-3 py-1 rounded-full border border-slate-200/90 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 hover:text-indigo-700 transition-colors"
                 title={`${customer.name} — Customer Dashboard`}
               >
                 <span className="w-7 h-7 rounded-full overflow-hidden bg-indigo-600 text-white flex items-center justify-center text-[11px] font-bold shrink-0">
@@ -333,12 +378,56 @@ export function StoreShell({
             ) : (
               <Link
                 href="/login"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200/90 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 hover:text-indigo-700 transition-colors"
+                className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200/90 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 hover:text-indigo-700 transition-colors"
               >
                 <User className="w-3.5 h-3.5 text-slate-500" />
                 <span>Sign In</span>
               </Link>
             )}
+          </div>
+        </div>
+
+        {/* Mobile Search Bar + Quick Category Strip (< lg) */}
+        <div className="lg:hidden px-3 pb-2.5 pt-0.5 space-y-2 border-t border-slate-100/80 bg-white">
+          <form onSubmit={handleSearch} className="relative">
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder={`Search in ${siteName}... (মধু, ঘি, তেল)`}
+              className="w-full h-9 pl-3.5 pr-10 rounded-full bg-slate-100/90 border border-slate-200/80 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-indigo-500"
+            />
+            <button
+              type="submit"
+              aria-label="Search products"
+              style={{ backgroundColor: primaryColor }}
+              className="absolute right-1 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full text-white flex items-center justify-center cursor-pointer"
+            >
+              <Search className="w-3.5 h-3.5" />
+            </button>
+          </form>
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+            <Link
+              href="/shop?offer=true"
+              className="px-3 py-1 rounded-full bg-amber-50 border border-amber-200/90 text-amber-800 text-[11px] font-bold whitespace-nowrap shrink-0"
+            >
+              Offer Zone
+            </Link>
+            <Link
+              href="/shop"
+              className="px-3 py-1 rounded-full bg-indigo-50 border border-indigo-200/80 text-indigo-700 text-[11px] font-semibold whitespace-nowrap shrink-0"
+            >
+              All Products
+            </Link>
+            {headerCategories.map((cat) => (
+              <Link
+                key={cat._id}
+                href={`/shop?category=${encodeURIComponent(cat.name)}`}
+                className="px-3 py-1 rounded-full bg-slate-100/90 border border-slate-200/70 text-slate-700 text-[11px] font-medium whitespace-nowrap shrink-0"
+              >
+                {cat.name}
+              </Link>
+            ))}
           </div>
         </div>
 
@@ -513,52 +602,115 @@ export function StoreShell({
       {/* ==================== FLOATING LIVE CHAT WIDGET ==================== */}
       <div className="fixed bottom-20 lg:bottom-5 right-4 z-40">
         {chatOpen ? (
-          <div className="w-80 sm:w-96 rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden flex flex-col">
-            <div className="px-4 py-3 bg-[#0E1525] text-white flex items-center justify-between">
-              <div>
-                <div className="text-sm font-bold">{siteName} Live Support</div>
-                <div className="text-[11px] text-emerald-400">● Typically replies in 1 min</div>
-              </div>
+          <div className="w-[calc(100vw-2rem)] max-w-[360px] rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden flex flex-col">
+            {/* Branded Chat Header */}
+            <div
+              style={{ backgroundColor: primaryColor }}
+              className="px-4 py-4 text-white relative text-center"
+            >
               <button
                 type="button"
                 onClick={() => setChatOpen(false)}
-                className="p-1 rounded-lg hover:bg-white/10 cursor-pointer"
+                className="absolute top-3 right-3 p-1 rounded-lg hover:bg-white/15 cursor-pointer"
+                aria-label="Close chat"
               >
                 <X className="w-4 h-4" />
               </button>
+              <div className="w-11 h-11 rounded-2xl bg-white/95 p-1.5 mx-auto mb-2 shadow-sm flex items-center justify-center">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/favicon.svg" alt={siteName} className="w-full h-full object-contain" />
+              </div>
+              <div className="text-sm font-bold">{siteName}</div>
+              <div className="text-[11px] text-white/85">Typically replies in 1 minute</div>
             </div>
-            <div className="h-64 overflow-y-auto p-3.5 space-y-2.5 bg-slate-50">
-              {chatMessages.map((m, i) => (
-                <div
-                  key={i}
-                  className={cn(
-                    "max-w-[82%] px-3 py-2 rounded-xl text-xs leading-relaxed",
-                    m.sender === "customer"
-                      ? "ml-auto bg-indigo-600 text-white"
-                      : "bg-white border border-slate-200 text-slate-800"
-                  )}
-                >
-                  {m.text}
+
+            {!chatStarted ? (
+              <form onSubmit={handleStartChat} className="p-5 space-y-4 bg-white">
+                <p className="text-center text-sm font-semibold text-slate-800 leading-snug">
+                  কাস্টমার কেয়ার প্রতিনিধির সাথে কথা বলতে নিচের তথ্য গুলো শেয়ার করুন।
+                </p>
+
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-slate-700 block">
+                    Full Name <span className="text-rose-500">*</span>
+                  </label>
+                  <Input
+                    required
+                    value={chatName}
+                    onChange={(e) => setChatName(e.target.value)}
+                    placeholder="Enter your name"
+                    className="h-10 text-xs"
+                  />
                 </div>
-              ))}
-            </div>
-            <form onSubmit={sendChat} className="p-2.5 border-t border-slate-100 flex gap-2 bg-white">
-              <Input
-                value={chatMsg}
-                onChange={(e) => setChatMsg(e.target.value)}
-                placeholder="মেসেজ লিখুন..."
-                className="h-9 text-xs"
-              />
-              <Button type="submit" size="icon" className="h-9 w-9 shrink-0">
-                <Send className="w-3.5 h-3.5" />
-              </Button>
-            </form>
+
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-slate-700 block">
+                    Phone Number <span className="text-rose-500">*</span>
+                  </label>
+                  <div className="flex items-center rounded-xl border border-slate-200/90 bg-white overflow-hidden focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-500/15">
+                    <span className="px-3 h-10 bg-slate-50 border-r border-slate-200/80 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5 shrink-0">
+                      <span aria-hidden="true">🇧🇩</span> +880
+                    </span>
+                    <input
+                      required
+                      type="tel"
+                      value={chatPhone}
+                      onChange={(e) => setChatPhone(e.target.value)}
+                      placeholder="Your phone number here"
+                      className="flex-1 h-10 px-3 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  className="w-full h-10 rounded-xl border border-indigo-500 bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white text-xs font-bold transition-colors cursor-pointer"
+                >
+                  Start Chat
+                </button>
+              </form>
+            ) : (
+              <>
+                <div className="h-64 overflow-y-auto p-3.5 space-y-2.5 bg-slate-50">
+                  {chatMessages.map((m, i) => (
+                    <div
+                      key={i}
+                      className={cn(
+                        "max-w-[84%] px-3 py-2 rounded-xl text-xs leading-relaxed whitespace-pre-wrap",
+                        m.sender === "customer"
+                          ? "ml-auto bg-indigo-600 text-white"
+                          : "bg-white border border-slate-200 text-slate-800"
+                      )}
+                    >
+                      {m.text}
+                    </div>
+                  ))}
+                  {chatSending && (
+                    <div className="max-w-[60%] px-3 py-2 rounded-xl text-xs bg-white border border-slate-200 text-slate-400 italic">
+                      Typing...
+                    </div>
+                  )}
+                </div>
+                <form onSubmit={sendChat} className="p-2.5 border-t border-slate-100 flex gap-2 bg-white">
+                  <Input
+                    value={chatMsg}
+                    onChange={(e) => setChatMsg(e.target.value)}
+                    placeholder="মেসেজ লিখুন..."
+                    className="h-9 text-xs"
+                  />
+                  <Button type="submit" size="icon" className="h-9 w-9 shrink-0" disabled={chatSending}>
+                    <Send className="w-3.5 h-3.5" />
+                  </Button>
+                </form>
+              </>
+            )}
           </div>
         ) : (
           <button
             type="button"
             onClick={() => setChatOpen(true)}
-            className="w-12 h-12 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white shadow-lg shadow-indigo-600/30 flex items-center justify-center transition-transform hover:scale-105 cursor-pointer"
+            style={{ backgroundColor: primaryColor }}
+            className="w-12 h-12 rounded-full text-white shadow-lg shadow-indigo-600/30 flex items-center justify-center transition-transform hover:scale-105 cursor-pointer"
             title="Chat with us"
           >
             <MessageCircle className="w-5 h-5" />
@@ -826,34 +978,51 @@ export function StoreShell({
       )}
 
       {/* ==================== FIXED MOBILE BOTTOM NAV ==================== */}
-      <nav className="lg:hidden fixed bottom-0 inset-x-0 h-15 bg-[#0E1525] text-slate-300 z-40 grid grid-cols-5 border-t border-slate-800">
+      <nav
+        style={{ backgroundColor: primaryColor }}
+        className="lg:hidden fixed bottom-0 inset-x-0 h-15 text-white z-40 grid grid-cols-5 shadow-[0_-4px_16px_rgba(15,23,42,0.12)]"
+      >
+        <Link
+          href="/"
+          className="flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold tracking-wide"
+        >
+          <Home className="w-5 h-5" />
+          <span>HOME</span>
+        </Link>
         <button
           type="button"
           onClick={() => setMobileDrawer(true)}
-          className="flex flex-col items-center justify-center gap-0.5 text-[10px]"
+          className="flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold tracking-wide cursor-pointer"
         >
-          <Menu className="w-4 h-4" /> MENU
+          <Menu className="w-5 h-5" />
+          <span>MENU</span>
         </button>
         <button
           type="button"
           onClick={() => setDrawerOpen(true)}
-          className="flex flex-col items-center justify-center gap-0.5 text-[10px]"
+          className="relative flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold tracking-wide cursor-pointer"
         >
-          <ShoppingCart className="w-4 h-4" /> CART ({totalItems})
+          <span className="relative">
+            <ShoppingBag className="w-5 h-5" />
+            <span className="absolute -top-1.5 -right-2.5 min-w-4 h-4 px-1 rounded-full bg-[#0E1525] text-white text-[9px] font-bold flex items-center justify-center">
+              {totalItems}
+            </span>
+          </span>
+          <span>CART</span>
         </button>
         <Link
-          href="/"
-          className="flex flex-col items-center justify-center gap-0.5 text-[10px] text-white font-bold"
+          href="/shop"
+          className="flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold tracking-wide"
         >
-          <span className="w-9 h-9 -mt-4 rounded-full bg-indigo-600 text-white flex items-center justify-center shadow-md ring-4 ring-[#F5F7FB]">
-            <Home className="w-4 h-4" />
-          </span>
+          <Search className="w-5 h-5" />
+          <span>SEARCH</span>
         </Link>
-        <Link href="/shop" className="flex flex-col items-center justify-center gap-0.5 text-[10px]">
-          <Search className="w-4 h-4" /> SHOP
-        </Link>
-        <Link href="/track/order" className="flex flex-col items-center justify-center gap-0.5 text-[10px]">
-          <User className="w-4 h-4" /> TRACK
+        <Link
+          href={customer ? "/account" : "/login"}
+          className="flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold tracking-wide"
+        >
+          <User className="w-5 h-5" />
+          <span>ACCOUNT</span>
         </Link>
       </nav>
     </div>

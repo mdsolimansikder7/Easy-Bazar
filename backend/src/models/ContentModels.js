@@ -88,10 +88,12 @@ const menuItemSchema = new mongoose.Schema(
 const productReviewSchema = new mongoose.Schema(
   {
     productName: { type: String, default: "" },
+    orderNumber: { type: String, default: "" },
     reviewerName: { type: String, required: true },
     reviewerPhone: { type: String, default: "" },
     rating: { type: Number, default: 5, min: 1, max: 5 },
     reviewText: { type: String, required: true },
+    images: { type: [String], default: [] },
     status: {
       type: String,
       enum: ["Pending", "Approved", "Rejected"],

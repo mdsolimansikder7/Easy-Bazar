@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   Clock,
   Heart,
+  ImagePlus,
   LayoutDashboard,
   LogOut,
   MapPin,
@@ -15,14 +16,16 @@ import {
   RefreshCw,
   ShoppingBag,
   ShoppingCart,
+  Star,
   Trash2,
   Truck,
   User,
   Wallet,
+  X,
 } from "lucide-react";
 import { StoreShell } from "@/components/store/StoreShell";
-import { Badge, Button, Input, Label } from "@/components/kit";
-import { apiFetch, formatBDT, formatDate } from "@/lib/api";
+import { Badge, Button, Dialog, DialogContent, DialogHeader, DialogTitle, Input, Label, Textarea } from "@/components/kit";
+import { apiFetch, API_BASE, formatBDT, formatDate } from "@/lib/api";
 import { useCart } from "@/context/CartContext";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
@@ -69,6 +72,20 @@ export default function CustomerDashboardPage() {
   const [loadingOrders, setLoadingOrders] = useState(false);
   const [statusFilter, setStatusFilter] = useState("All");
   const [allProducts, setAllProducts] = useState<any[]>([]);
+  const [reviewedKeys, setReviewedKeys] = useState<string[]>([]);
+
+  // Delivered Order Review Modal state
+  const [reviewTarget, setReviewTarget] = useState<{
+    orderNumber: string;
+    productName: string;
+    image?: string;
+  } | null>(null);
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewText, setReviewText] = useState("");
+  const [reviewPhotos, setReviewPhotos] = useState<string[]>([]);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [submittingReview, setSubmittingReview] = useState(false);
+  const reviewPhotoRef = useRef<HTMLInputElement>(null);
 
   // Profile form state
   const [name, setName] = useState("");
@@ -120,6 +137,7 @@ export default function CustomerDashboardPage() {
       .then((res) => {
         setOrders(res.orders || []);
         if (res.stats) setStats(res.stats);
+        if (Array.isArray(res.reviewedKeys)) setReviewedKeys(res.reviewedKeys);
         if (res.customer) {
           setAddress((prev) => prev || res.customer.address || "");
           setDistrict((prev) => prev || res.customer.district || "Dhaka");
@@ -197,6 +215,87 @@ export default function CustomerDashboardPage() {
     setDrawerOpen(true);
     toast.success(`Added items from ${order.orderNumber} to cart!`);
   };
+
+  const openReviewModal = (orderNumber: string, item: any) => {
+    setReviewTarget({
+      orderNumber,
+      productName: item.name,
+      image: item.image || "",
+    });
+    setReviewRating(5);
+    setReviewText("");
+    setReviewPhotos([]);
+  };
+
+  const handleReviewPhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    if (!files.length) return;
+    if (reviewPhotos.length + files.length > 4) {
+      toast.error("Maximum 4 photos allowed per review");
+      return;
+    }
+    setUploadingPhoto(true);
+    try {
+      for (const file of files) {
+        const fd = new FormData();
+        fd.append("file", file);
+        const res = await fetch(`${API_BASE}/api/store/reviews/upload`, {
+          method: "POST",
+          body: fd,
+        });
+        const data = await res.json();
+        if (!res.ok || !data?.url) {
+          throw new Error(data?.error || "Photo upload failed");
+        }
+        setReviewPhotos((prev) => [...prev, data.url]);
+      }
+      toast.success("Photo uploaded!");
+    } catch (err: any) {
+      toast.error(err?.message || "Could not upload photo");
+    } finally {
+      setUploadingPhoto(false);
+      if (reviewPhotoRef.current) reviewPhotoRef.current.value = "";
+    }
+  };
+
+  const handleSubmitReview = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!reviewTarget || !reviewText.trim()) return;
+    setSubmittingReview(true);
+    try {
+      const res = await apiFetch<{ message?: string }>("/api/store/reviews", {
+        method: "POST",
+        body: JSON.stringify({
+          productName: reviewTarget.productName,
+          orderNumber: reviewTarget.orderNumber,
+          reviewerName: customer?.name || "Verified Buyer",
+          reviewerPhone: customer?.phone || "",
+          rating: reviewRating,
+          reviewText: reviewText.trim(),
+          images: reviewPhotos,
+        }),
+      });
+      const key = `${reviewTarget.orderNumber}::${reviewTarget.productName}`;
+      setReviewedKeys((prev) => [...prev, key]);
+      setReviewTarget(null);
+      toast.success(res.message || "ধন্যবাদ! আপনার রিভিউ জমা হয়েছে।");
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to submit review");
+    } finally {
+      setSubmittingReview(false);
+    }
+  };
+
+  const pendingReviewItems = orders
+    .filter((o) => o.status === "Delivered")
+    .flatMap((o) =>
+      (o.items || []).map((it: any) => ({
+        orderNumber: o.orderNumber,
+        item: it,
+        key: `${o.orderNumber}::${it.name}`,
+      }))
+    )
+    .filter((x) => !reviewedKeys.includes(x.key));
 
   const handleSignOut = () => {
     persistCustomer(null);
@@ -410,6 +509,69 @@ export default function CustomerDashboardPage() {
                     })}
                   </div>
 
+                  {/* Delivered Orders Pending Review Card */}
+                  {pendingReviewItems.length > 0 && (
+                    <div className="eb-card p-5 border-amber-200/80 bg-gradient-to-br from-amber-50/60 via-white to-indigo-50/40 space-y-3.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2.5">
+                          <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
+                            <Star className="w-5 h-5 fill-amber-500 text-amber-500" />
+                          </div>
+                          <div>
+                            <h3 className="text-sm font-bold text-slate-900">
+                              ডেলিভারি পাওয়া পণ্যে রিভিউ দিন!
+                            </h3>
+                            <p className="text-[11px] text-slate-500">
+                              আপনার অর্ডার ডেলিভারি হয়েছে — ছবি ও মতামত শেয়ার করুন।
+                            </p>
+                          </div>
+                        </div>
+                        <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-bold">
+                          {pendingReviewItems.length} item(s) waiting
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        {pendingReviewItems.slice(0, 4).map(({ orderNumber, item, key }) => (
+                          <div
+                            key={key}
+                            className="p-3 rounded-xl bg-white border border-slate-200/80 flex items-center justify-between gap-3"
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <div className="w-11 h-11 rounded-lg bg-slate-100 overflow-hidden shrink-0 flex items-center justify-center">
+                                {item.image ? (
+                                  // eslint-disable-next-line @next/next/no-img-element
+                                  <img
+                                    src={item.image}
+                                    alt={item.name}
+                                    className="w-full h-full object-cover"
+                                  />
+                                ) : (
+                                  <Package className="w-4 h-4 text-slate-400" />
+                                )}
+                              </div>
+                              <div className="min-w-0">
+                                <div className="text-xs font-bold text-slate-900 truncate">
+                                  {item.name}
+                                </div>
+                                <div className="text-[11px] text-slate-400">
+                                  Order #{orderNumber}
+                                </div>
+                              </div>
+                            </div>
+                            <Button
+                              size="sm"
+                              onClick={() => openReviewModal(orderNumber, item)}
+                              className="shrink-0"
+                            >
+                              <Star className="w-3.5 h-3.5" /> Write Review
+                            </Button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
                   {/* Recent Orders */}
                   <div className="eb-card overflow-hidden">
                     <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
@@ -600,7 +762,31 @@ export default function CustomerDashboardPage() {
                               {o.deliveryAddress} ({o.deliveryZone}) • {o.paymentMethod}
                             </span>
                           </div>
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            {o.status === "Delivered" &&
+                              (o.items || []).map((it: any, rIdx: number) => {
+                                const rKey = `${o.orderNumber}::${it.name}`;
+                                const done = reviewedKeys.includes(rKey);
+                                return done ? (
+                                  <span
+                                    key={rIdx}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-semibold"
+                                  >
+                                    <CheckCircle2 className="w-3.5 h-3.5" /> Reviewed
+                                  </span>
+                                ) : (
+                                  <Button
+                                    key={rIdx}
+                                    size="sm"
+                                    variant="outline"
+                                    className="border-amber-300 bg-amber-50/70 text-amber-800 hover:bg-amber-100"
+                                    onClick={() => openReviewModal(o.orderNumber, it)}
+                                  >
+                                    <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
+                                    Write Review
+                                  </Button>
+                                );
+                              })}
                             <Button
                               size="sm"
                               variant="outline"
@@ -804,6 +990,144 @@ export default function CustomerDashboardPage() {
             </section>
           </div>
         )}
+
+        {/* ==================== WRITE REVIEW MODAL (WITH PHOTO UPLOAD) ==================== */}
+        <Dialog open={!!reviewTarget} onOpenChange={(o) => !o && setReviewTarget(null)}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle>Write a Product Review</DialogTitle>
+            </DialogHeader>
+            {reviewTarget && (
+              <form onSubmit={handleSubmitReview} className="space-y-4">
+                <div className="flex items-center gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+                  <div className="w-12 h-12 rounded-lg bg-white border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center">
+                    {reviewTarget.image ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={reviewTarget.image}
+                        alt={reviewTarget.productName}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <Package className="w-5 h-5 text-slate-400" />
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-slate-900 truncate">
+                      {reviewTarget.productName}
+                    </div>
+                    <div className="text-[11px] text-emerald-700 font-medium">
+                      Delivered • Order #{reviewTarget.orderNumber}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Star Rating Picker */}
+                <div className="space-y-1.5">
+                  <Label>Your Rating *</Label>
+                  <div className="flex items-center gap-1.5">
+                    {[1, 2, 3, 4, 5].map((star) => (
+                      <button
+                        key={star}
+                        type="button"
+                        onClick={() => setReviewRating(star)}
+                        className="p-1 cursor-pointer transition-transform hover:scale-110"
+                      >
+                        <Star
+                          className={cn(
+                            "w-7 h-7",
+                            star <= reviewRating
+                              ? "fill-amber-400 text-amber-400"
+                              : "text-slate-300"
+                          )}
+                        />
+                      </button>
+                    ))}
+                    <span className="ml-2 text-xs font-semibold text-slate-600">
+                      {reviewRating === 5
+                        ? "অসাধারণ (5/5)"
+                        : reviewRating === 4
+                        ? "খুব ভালো (4/5)"
+                        : reviewRating === 3
+                        ? "ভালো (3/5)"
+                        : reviewRating === 2
+                        ? "মোটামুটি (2/5)"
+                        : "খারাপ (1/5)"}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Review Message */}
+                <div className="space-y-1.5">
+                  <Label>Your Review Message *</Label>
+                  <Textarea
+                    required
+                    rows={3}
+                    value={reviewText}
+                    onChange={(e) => setReviewText(e.target.value)}
+                    placeholder="পণ্যটি কেমন লেগেছে তা লিখুন..."
+                  />
+                </div>
+
+                {/* Photo Upload (ImgBB) */}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <Label>Add Photos (optional, up to 4)</Label>
+                    <input
+                      ref={reviewPhotoRef}
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      className="hidden"
+                      onChange={handleReviewPhotoUpload}
+                    />
+                    <button
+                      type="button"
+                      disabled={uploadingPhoto || reviewPhotos.length >= 4}
+                      onClick={() => reviewPhotoRef.current?.click()}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-indigo-200 bg-indigo-50/70 text-indigo-700 hover:bg-indigo-100 text-[11px] font-semibold cursor-pointer disabled:opacity-50"
+                    >
+                      <ImagePlus className="w-3.5 h-3.5" />
+                      {uploadingPhoto ? "Uploading..." : "Upload Photo"}
+                    </button>
+                  </div>
+
+                  {reviewPhotos.length > 0 && (
+                    <div className="flex flex-wrap gap-2">
+                      {reviewPhotos.map((url, idx) => (
+                        <div
+                          key={idx}
+                          className="relative w-16 h-16 rounded-xl overflow-hidden border border-slate-200 bg-slate-50"
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={url} alt="Review" className="w-full h-full object-cover" />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setReviewPhotos((prev) => prev.filter((_, i) => i !== idx))
+                            }
+                            className="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-slate-900/75 text-white flex items-center justify-center cursor-pointer"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <Button
+                  type="submit"
+                  size="lg"
+                  className="w-full"
+                  disabled={submittingReview || uploadingPhoto}
+                >
+                  {submittingReview ? "Submitting..." : "Submit Review"}
+                </Button>
+              </form>
+            )}
+          </DialogContent>
+        </Dialog>
       </div>
     </StoreShell>
   );

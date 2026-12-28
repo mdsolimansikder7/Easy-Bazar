@@ -1,4 +1,6 @@
 import express from "express";
+import multer from "multer";
+import path from "path";
 import { Category, Brand, Product, ComboProduct } from "../models/CatalogModels.js";
 import { Order, Customer, Coupon } from "../models/SalesModels.js";
 import { ChatConversation, Notification } from "../models/CommunicationModels.js";
@@ -220,7 +222,7 @@ router.post("/products/:slug/reviews", async (req, res) => {
     const product = await Product.findOne({ slug: req.params.slug }).lean();
     if (!product) return res.status(404).json({ error: "Product not found" });
 
-    const { reviewerName, rating = 5, reviewText } = req.body;
+    const { reviewerName, reviewerPhone = "", orderNumber = "", rating = 5, reviewText, images = [] } = req.body;
     if (!reviewerName?.trim() || !reviewText?.trim()) {
       return res.status(400).json({ error: "Name and review text are required." });
     }
@@ -228,11 +230,18 @@ router.post("/products/:slug/reviews", async (req, res) => {
     const settings = await SiteSettings.findOne({ key: "singleton" }).lean();
     const autoApprove = !!settings?.reviewSettings?.autoApprove;
 
+    const cleanImages = Array.isArray(images)
+      ? images.filter((u) => typeof u === "string" && u.trim()).slice(0, 5)
+      : [];
+
     const review = await ProductReview.create({
       productName: product.name,
+      orderNumber: String(orderNumber || "").trim(),
       reviewerName: reviewerName.trim(),
+      reviewerPhone: String(reviewerPhone || "").trim(),
       rating: Math.min(5, Math.max(1, Number(rating) || 5)),
       reviewText: reviewText.trim(),
+      images: cleanImages,
       status: autoApprove ? "Approved" : "Pending",
     });
 
@@ -701,10 +710,20 @@ router.get("/customer/dashboard", async (req, res) => {
       .filter((o) => o.status !== "Cancelled" && o.status !== "Returned")
       .reduce((sum, o) => sum + Number(o.total || 0), 0);
 
+    const orderNumbers = orders.map((o) => o.orderNumber).filter(Boolean);
+    const existingReviews = orderNumbers.length
+      ? await ProductReview.find(
+          { orderNumber: { $in: orderNumbers } },
+          { orderNumber: 1, productName: 1 }
+        ).lean()
+      : [];
+    const reviewedKeys = existingReviews.map((r) => `${r.orderNumber}::${r.productName}`);
+
     return res.json({
       customer,
       stats: { totalOrders, pendingOrders, deliveredOrders, totalSpent },
       orders,
+      reviewedKeys,
     });
   } catch (err) {
     return res.status(500).json({ error: err.message });
@@ -1159,6 +1178,108 @@ router.post("/auth/google", async (req, res) => {
     });
   } catch (err) {
     return res.status(500).json({ error: err.message || "Google sign-in failed." });
+  }
+});
+
+// ==================== CUSTOMER DELIVERED ORDER REVIEWS & PHOTO UPLOAD ====================
+const reviewUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024 },
+});
+
+router.post("/reviews/upload", reviewUpload.single("file"), async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ error: "Please choose an image to upload." });
+    }
+    const integrations = await IntegrationSettings.findOne({ key: "singleton" }).lean();
+    const apiKey = (
+      integrations?.imgbb?.apiKey ||
+      process.env.IMGBB_API_KEY ||
+      ""
+    ).trim();
+
+    if (!apiKey) {
+      // Fallback to compact data URL if ImgBB key is not set
+      const mime = req.file.mimetype || "image/jpeg";
+      const dataUrl = `data:${mime};base64,${req.file.buffer.toString("base64")}`;
+      return res.json({ url: dataUrl, provider: "inline" });
+    }
+
+    const formData = new URLSearchParams();
+    formData.append("image", req.file.buffer.toString("base64"));
+    if (req.file.originalname) {
+      formData.append("name", path.parse(req.file.originalname).name);
+    }
+
+    const imgbbRes = await fetch(
+      `https://api.imgbb.com/1/upload?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: formData.toString(),
+        signal: AbortSignal.timeout(9000),
+      }
+    );
+    const imgbbJson = await imgbbRes.json();
+    if (!imgbbRes.ok || !imgbbJson?.success) {
+      return res.status(502).json({
+        error: imgbbJson?.error?.message || "Image upload failed.",
+      });
+    }
+
+    return res.json({
+      url: imgbbJson.data.display_url || imgbbJson.data.url,
+      provider: "imgbb",
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || "Failed to upload photo." });
+  }
+});
+
+router.post("/reviews", async (req, res) => {
+  try {
+    const {
+      productName = "",
+      orderNumber = "",
+      reviewerName = "",
+      reviewerPhone = "",
+      rating = 5,
+      reviewText = "",
+      images = [],
+    } = req.body || {};
+
+    if (!productName.trim() || !reviewerName.trim() || !reviewText.trim()) {
+      return res
+        .status(400)
+        .json({ error: "Product name, your name, and review message are required." });
+    }
+
+    const settings = await SiteSettings.findOne({ key: "singleton" }).lean();
+    const autoApprove = !!settings?.reviewSettings?.autoApprove;
+    const cleanImages = Array.isArray(images)
+      ? images.filter((u) => typeof u === "string" && u.trim()).slice(0, 5)
+      : [];
+
+    const review = await ProductReview.create({
+      productName: productName.trim(),
+      orderNumber: String(orderNumber || "").trim(),
+      reviewerName: reviewerName.trim(),
+      reviewerPhone: String(reviewerPhone || "").trim(),
+      rating: Math.min(5, Math.max(1, Number(rating) || 5)),
+      reviewText: reviewText.trim(),
+      images: cleanImages,
+      status: autoApprove ? "Approved" : "Pending",
+    });
+
+    return res.status(201).json({
+      review,
+      message: autoApprove
+        ? "ধন্যবাদ! আপনার রিভিউটি পাবলিশ হয়েছে।"
+        : "ধন্যবাদ! আপনার রিভিউটি সফলভাবে জমা হয়েছে।",
+    });
+  } catch (err) {
+    return res.status(400).json({ error: err.message });
   }
 });
 

@@ -292,6 +292,26 @@ export default function ProductDetailPage() {
                         ))}
                       </div>
                       <p className="text-xs text-slate-700">{r.reviewText}</p>
+                      {Array.isArray(r.images) && r.images.length > 0 && (
+                        <div className="flex flex-wrap gap-2 pt-1.5">
+                          {r.images.map((imgUrl: string, idx: number) => (
+                            <a
+                              key={idx}
+                              href={imgUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="w-16 h-16 rounded-lg overflow-hidden border border-slate-200 bg-white block hover:opacity-90"
+                            >
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={imgUrl}
+                                alt="Customer review photo"
+                                className="w-full h-full object-cover"
+                              />
+                            </a>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   ))
                 )}

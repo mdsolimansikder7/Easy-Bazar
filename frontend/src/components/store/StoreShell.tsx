@@ -34,9 +34,13 @@ import { toast } from "sonner";
 export function StoreShell({
   children,
   bootstrapData,
+  hideCategoryBar = false,
+  hideFooter = false,
 }: {
   children: React.ReactNode;
   bootstrapData?: any;
+  hideCategoryBar?: boolean;
+  hideFooter?: boolean;
 }) {
   const router = useRouter();
   const {
@@ -389,27 +393,30 @@ export function StoreShell({
         </div>
 
         {/* Mobile Search Bar (< lg) */}
-        <div className="lg:hidden px-3 pb-2.5 pt-0.5 border-t border-slate-100/80 bg-white">
-          <form onSubmit={handleSearch} className="relative">
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={`Search in ${siteName}... (মধু, ঘি, তেল)`}
-              className="w-full h-9 pl-3.5 pr-10 rounded-full bg-slate-100/90 border border-slate-200/80 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-indigo-500"
-            />
-            <button
-              type="submit"
-              aria-label="Search products"
-              style={{ backgroundColor: primaryColor }}
-              className="absolute right-1 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full text-white flex items-center justify-center cursor-pointer"
-            >
-              <Search className="w-3.5 h-3.5" />
-            </button>
-          </form>
-        </div>
+        {!hideCategoryBar && (
+          <div className="lg:hidden px-3 pb-2.5 pt-0.5 border-t border-slate-100/80 bg-white">
+            <form onSubmit={handleSearch} className="relative">
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder={`Search in ${siteName}... (মধু, ঘি, তেল)`}
+                className="w-full h-9 pl-3.5 pr-10 rounded-full bg-slate-100/90 border border-slate-200/80 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-indigo-500"
+              />
+              <button
+                type="submit"
+                aria-label="Search products"
+                style={{ backgroundColor: primaryColor }}
+                className="absolute right-1 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full text-white flex items-center justify-center cursor-pointer"
+              >
+                <Search className="w-3.5 h-3.5" />
+              </button>
+            </form>
+          </div>
+        )}
 
         {/* Desktop Category Navigation Bar (Dynamic Brand Color, Gap, Font Size, Alignment) */}
+        {!hideCategoryBar && (
         <nav
           style={{ backgroundColor: headerColor }}
           className="hidden lg:block text-slate-200 border-t border-white/10"
@@ -462,12 +469,14 @@ export function StoreShell({
             })}
           </div>
         </nav>
+        )}
       </header>
 
       {/* ==================== MAIN PAGE CONTENT ==================== */}
-      <main className="flex-1">{children}</main>
+      <main className="flex-1 flex flex-col">{children}</main>
 
       {/* ==================== 4-COLUMN DYNAMIC STORE FOOTER ==================== */}
+      {!hideFooter && (
       <footer style={{ backgroundColor: headerColor }} className="text-slate-300 mt-14 border-t border-white/10">
         <div className="max-w-[1320px] mx-auto px-4 py-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-8">
           {/* Brand & Contact */}
@@ -561,6 +570,7 @@ export function StoreShell({
           </div>
         </div>
       </footer>
+      )}
 
       {/* ==================== STICKY RIGHT-EDGE MINI CART TAB ==================== */}
       <button

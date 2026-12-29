@@ -256,14 +256,15 @@ export default function CustomerProfileLoginPage() {
   };
 
   return (
-    <StoreShell>
-      <div className="max-w-md mx-auto px-4 py-12">
-        <Link
-          href="/"
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-indigo-600 mb-5"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" /> Back to the store
-        </Link>
+    <StoreShell hideCategoryBar hideFooter>
+      <div className="flex-1 flex flex-col items-center justify-center px-4 py-3">
+        <div className="w-full max-w-[400px]">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-indigo-600 mb-2.5"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" /> Back to the store
+          </Link>
 
         <input
           ref={fileRef}
@@ -363,22 +364,22 @@ export default function CustomerProfileLoginPage() {
             </div>
           </div>
         ) : (
-          <div className="eb-card p-7 space-y-5">
-            <div className="text-center space-y-2">
-              <div className="w-11 h-11 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto">
-                <Lock className="w-5 h-5" />
+          <div className="eb-card p-5 sm:p-6 space-y-3.5">
+            <div className="text-center space-y-1">
+              <div className="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto">
+                <Lock className="w-4 h-4" />
               </div>
-              <h1 className="text-xl font-bold text-slate-900">
+              <h1 className="text-lg font-bold text-slate-900">
                 {mode === "signin" ? "Sign In" : "Create Account"}
               </h1>
-              <p className="text-xs text-slate-500">
+              <p className="text-[11.5px] text-slate-500">
                 {mode === "signin"
                   ? "আপনার মোবাইল নম্বর অথবা ইমেইল দিয়ে লগইন করুন"
                   : "Easy Bazar-এ নতুন অ্যাকাউন্ট খুলুন"}
               </p>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={handleSubmit} className="space-y-3">
               {mode === "register" ? (
                 <>
                   <div className="flex flex-col items-center gap-2">
@@ -451,7 +452,7 @@ export default function CustomerProfileLoginPage() {
                   placeholder="••••••••"
                 />
               </div>
-              <Button type="submit" size="lg" className="w-full" disabled={submitting}>
+              <Button type="submit" className="w-full h-9.5" disabled={submitting}>
                 {submitting
                   ? "Signing in..."
                   : mode === "signin"
@@ -463,49 +464,51 @@ export default function CustomerProfileLoginPage() {
             {/* Divider + Continue with Google */}
             <div className="relative flex items-center justify-center">
               <div className="w-full border-t border-slate-200/80" />
-              <span className="bg-white px-3 text-[11px] font-medium text-slate-400 uppercase">
+              <span className="bg-white px-2.5 text-[10.5px] font-medium text-slate-400 uppercase">
                 or
               </span>
               <div className="w-full border-t border-slate-200/80" />
             </div>
 
-            <button
-              type="button"
-              onClick={handleGoogleSignIn}
-              className="w-full h-10 px-4 rounded-xl border border-slate-200/90 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center justify-center gap-2.5 shadow-2xs transition-colors cursor-pointer"
-            >
-              <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
-                <path
-                  fill="#4285F4"
-                  d="M23.745 12.27c0-.79-.07-1.54-.19-2.27h-11.3v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
-                />
-                <path
-                  fill="#34A853"
-                  d="M12.255 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96h-3.98v3.09C3.515 21.3 7.565 24 12.255 24z"
-                />
-                <path
-                  fill="#FBBC05"
-                  d="M5.525 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62h-3.98a11.86 11.86 0 000 10.76l3.98-3.09z"
-                />
-                <path
-                  fill="#EA4335"
-                  d="M12.255 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C18.205 1.19 15.495 0 12.255 0c-4.69 0-8.74 2.7-10.71 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
-                />
-              </svg>
-              Continue with Google
-            </button>
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={handleGoogleSignIn}
+                className="w-full h-9 px-4 rounded-xl border border-slate-200/90 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center justify-center gap-2 shadow-2xs transition-colors cursor-pointer"
+              >
+                <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    fill="#4285F4"
+                    d="M23.745 12.27c0-.79-.07-1.54-.19-2.27h-11.3v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
+                  />
+                  <path
+                    fill="#34A853"
+                    d="M12.255 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96h-3.98v3.09C3.515 21.3 7.565 24 12.255 24z"
+                  />
+                  <path
+                    fill="#FBBC05"
+                    d="M5.525 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62h-3.98a11.86 11.86 0 000 10.76l3.98-3.09z"
+                  />
+                  <path
+                    fill="#EA4335"
+                    d="M12.255 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C18.205 1.19 15.495 0 12.255 0c-4.69 0-8.74 2.7-10.71 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
+                  />
+                </svg>
+                Continue with Google
+              </button>
 
-            <button
-              type="button"
-              disabled={submitting}
-              onClick={handleDemoAdminLogin}
-              className="w-full h-10 px-4 rounded-xl border border-amber-200/90 bg-amber-50/70 hover:bg-amber-100/80 text-amber-900 text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
-            >
-              <Eye className="w-4 h-4 text-amber-700 shrink-0" />
-              Try Demo Admin (View Only)
-            </button>
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={handleDemoAdminLogin}
+                className="w-full h-9 px-4 rounded-xl border border-amber-200/90 bg-amber-50/70 hover:bg-amber-100/80 text-amber-900 text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
+              >
+                <Eye className="w-4 h-4 text-amber-700 shrink-0" />
+                Try Demo Admin (View Only)
+              </button>
+            </div>
 
-            <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
+            <div className="pt-2.5 border-t border-slate-100 flex items-center justify-between text-xs">
               <span className="inline-flex items-center gap-1 text-emerald-700 font-medium">
                 <ShieldCheck className="w-3.5 h-3.5" /> Secure Login
               </span>
@@ -519,6 +522,7 @@ export default function CustomerProfileLoginPage() {
             </div>
           </div>
         )}
+        </div>
       </div>
     </StoreShell>
   );

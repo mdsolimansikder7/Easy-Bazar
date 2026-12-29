@@ -41,5 +41,5 @@ Because **Easy Bazar** has separate `backend/` (Express.js + MongoDB + Better Au
 ---
 
 ## Default Accounts
-- **Full Admin**: `admin@easybazar.com` / `12345678` (via `/login`)
+
 - **Demo Admin (View Only)**: `demo@easybazar.com` / `12345678` (via `/login`)

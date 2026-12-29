@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Camera, Lock, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Camera, Eye, Lock, ShieldCheck } from "lucide-react";
 import { StoreShell } from "@/components/store/StoreShell";
 import { Button, Input, Label } from "@/components/kit";
 import { apiFetch, API_BASE, setStoredToken } from "@/lib/api";
@@ -230,6 +230,31 @@ export default function CustomerProfileLoginPage() {
     tokenClient.requestAccessToken();
   };
 
+  const handleDemoAdminLogin = async () => {
+    setSubmitting(true);
+    try {
+      const adminRes = await fetch(`${API_BASE}/api/admin-auth/login`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ identifier: "demo@easybazar.com", password: "12345678" }),
+      });
+      const adminData = await adminRes.json().catch(() => ({}));
+      if (!adminRes.ok || !adminData?.token) {
+        toast.error(adminData?.error || "Could not sign in to Demo Admin.");
+        return;
+      }
+      setStoredToken(adminData.token);
+      await refreshUser();
+      toast.success("Demo Admin Panel opened (Read-Only Preview)");
+      router.replace("/admin/dashboard");
+    } catch {
+      toast.error("Failed to connect to Demo Admin.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   return (
     <StoreShell>
       <div className="max-w-md mx-auto px-4 py-12">
@@ -307,12 +332,21 @@ export default function CustomerProfileLoginPage() {
               </div>
             </div>
 
-            <div className="flex gap-2 justify-center pt-2">
+            <div className="flex flex-wrap gap-2 justify-center pt-2">
               <Button size="sm" asChild>
                 <Link href="/account">Open Dashboard</Link>
               </Button>
               <Button size="sm" variant="outline" asChild>
                 <Link href="/wishlist">My Wishlist</Link>
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                className="border-amber-200 bg-amber-50/70 text-amber-800 hover:bg-amber-100"
+                disabled={submitting}
+                onClick={handleDemoAdminLogin}
+              >
+                <Eye className="w-3.5 h-3.5" /> Demo Admin
               </Button>
               <Button
                 size="sm"
@@ -459,6 +493,16 @@ export default function CustomerProfileLoginPage() {
                 />
               </svg>
               Continue with Google
+            </button>
+
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={handleDemoAdminLogin}
+              className="w-full h-10 px-4 rounded-xl border border-amber-200/90 bg-amber-50/70 hover:bg-amber-100/80 text-amber-900 text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
+            >
+              <Eye className="w-4 h-4 text-amber-700 shrink-0" />
+              Try Demo Admin (View Only)
             </button>
 
             <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs">

@@ -101,7 +101,16 @@ export default function ProductDetailPage() {
 
   return (
     <StoreShell>
-      <div className="w-full min-w-0 max-w-[1320px] mx-auto px-3 sm:px-4 py-4 sm:py-6 space-y-6 sm:space-y-10">
+      <div className="w-full min-w-0 max-w-[1320px] mx-auto px-3 sm:px-4 py-3.5 sm:py-6 space-y-5 sm:space-y-10">
+        {/* Compact Breadcrumb */}
+        <nav className="flex items-center gap-1.5 text-[11px] sm:text-xs text-slate-500">
+          <Link href="/" className="hover:text-indigo-600">Home</Link>
+          <span>/</span>
+          <Link href="/shop" className="hover:text-indigo-600">Products</Link>
+          <span>/</span>
+          <span className="text-slate-800 font-medium truncate">{product.name}</span>
+        </nav>
+
         {/* Main 2-Column Product Card */}
         <div className="eb-card p-4 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-8">
           {/* Left Image */}
@@ -158,12 +167,17 @@ export default function ProductDetailPage() {
               </div>
             </div>
 
-            <div className="flex items-baseline gap-2.5 sm:gap-3">
+            <div className="flex flex-wrap items-baseline gap-2 sm:gap-3">
               <span className="text-2xl sm:text-3xl font-bold text-indigo-600">{formatBDT(sellPrice)}</span>
               {hasDiscount && (
-                <span className="text-sm sm:text-base line-through text-slate-400">
-                  {formatBDT(product.regularPrice)}
-                </span>
+                <>
+                  <span className="text-sm sm:text-base line-through text-slate-400">
+                    {formatBDT(product.regularPrice)}
+                  </span>
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold">
+                    Save {discountPct}%
+                  </span>
+                </>
               )}
             </div>
 
@@ -200,41 +214,41 @@ export default function ProductDetailPage() {
               </div>
             )}
 
-            {/* Qty + Add To Cart */}
-            <div className="flex flex-wrap items-center gap-3 pt-1">
+            {/* Quantity Stepper */}
+            <div className="flex items-center gap-3 pt-1">
+              <span className="text-xs font-bold text-slate-700">Quantity:</span>
               <div className="inline-flex items-center rounded-xl border border-slate-200 bg-white">
                 <button
                   type="button"
                   onClick={() => setQty((q) => Math.max(1, q - 1))}
-                  className="w-10 h-11 flex items-center justify-center hover:bg-slate-50 cursor-pointer"
+                  className="w-9 h-10 flex items-center justify-center hover:bg-slate-50 cursor-pointer"
                 >
-                  <Minus className="w-4 h-4" />
+                  <Minus className="w-3.5 h-3.5" />
                 </button>
                 <span className="w-10 text-center text-sm font-bold">{qty}</span>
                 <button
                   type="button"
                   onClick={() => setQty((q) => q + 1)}
-                  className="w-10 h-11 flex items-center justify-center hover:bg-slate-50 cursor-pointer"
+                  className="w-9 h-10 flex items-center justify-center hover:bg-slate-50 cursor-pointer"
                 >
-                  <Plus className="w-4 h-4" />
+                  <Plus className="w-3.5 h-3.5" />
                 </button>
               </div>
+            </div>
 
+            {/* 2x2 Action Button Grid on Mobile (ADD TO CART | BUY NOW / WhatsApp | Call) */}
+            <div className="grid grid-cols-2 gap-2.5">
               <Button
                 size="lg"
-                className="flex-1 h-11"
+                className="h-11 text-xs sm:text-sm"
                 disabled={product.stock <= 0}
                 onClick={handleAddToCart}
               >
                 <ShoppingCart className="w-4 h-4" /> ADD TO CART
               </Button>
-            </div>
-
-            {/* Express Order Row: Buy Now + WhatsApp + Call */}
-            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5">
               <Button
                 size="lg"
-                className="col-span-2 sm:flex-1 h-11 bg-[#0E1525] hover:bg-slate-800 text-white"
+                className="h-11 text-xs sm:text-sm bg-[#0E1525] hover:bg-slate-800 text-white"
                 disabled={product.stock <= 0}
                 onClick={handleBuyNow}
               >
@@ -244,13 +258,13 @@ export default function ProductDetailPage() {
                 href={waLink}
                 target="_blank"
                 rel="noreferrer"
-                className="h-11 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5"
+                className="h-11 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5"
               >
                 <MessageCircle className="w-4 h-4" /> WhatsApp
               </a>
               <a
                 href="tel:+8801711000000"
-                className="h-11 px-4 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5"
+                className="h-11 px-4 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5"
               >
                 <Phone className="w-4 h-4" /> Call
               </a>

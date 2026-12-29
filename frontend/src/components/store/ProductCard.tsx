@@ -179,13 +179,20 @@ export function ProductCard({
         {product.name}
       </Link>
 
-      {/* Price */}
-      <div className="mt-1.5 sm:mt-2 flex items-baseline gap-1.5 sm:gap-2">
-        <span className="text-sm sm:text-[15px] font-bold text-indigo-600">{formatBDT(sellPrice)}</span>
+      {/* Price & Save Pill */}
+      <div className="mt-1.5 sm:mt-2 flex flex-wrap items-baseline gap-1 sm:gap-1.5">
+        <span className="text-[13.5px] sm:text-[15px] font-bold" style={{ color: accent }}>
+          {formatBDT(sellPrice)}
+        </span>
         {hasDiscount && (
-          <span className="text-[11px] sm:text-xs line-through text-slate-400">
-            {formatBDT(product.regularPrice)}
-          </span>
+          <>
+            <span className="text-[10.5px] sm:text-xs line-through text-slate-400">
+              {formatBDT(product.regularPrice)}
+            </span>
+            <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[9.5px] font-semibold">
+              Save {formatBDT(product.regularPrice - sellPrice)}
+            </span>
+          </>
         )}
       </div>
 
@@ -195,7 +202,7 @@ export function ProductCard({
         onClick={isBuyNowPrimary ? handleBuyNow : handleAdd}
         disabled={product.stock <= 0}
         style={isBuyNowPrimary && product.stock > 0 ? { backgroundColor: accent, color: "#fff", borderColor: accent } : undefined}
-        className="mt-2.5 sm:mt-3 w-full h-8 sm:h-9 rounded-xl border border-indigo-200 bg-indigo-50/40 text-indigo-700 hover:bg-indigo-600 hover:text-white hover:border-indigo-600 text-[11px] sm:text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
+        className="mt-2 sm:mt-3 w-full h-8 sm:h-9 rounded-xl border border-indigo-200 bg-white text-indigo-700 hover:bg-indigo-600 hover:text-white hover:border-indigo-600 text-[11px] sm:text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
       >
         <ShoppingCart className="w-3.5 h-3.5" />
         {product.stock <= 0 ? "Out of Stock" : isBuyNowPrimary ? buyLabel : addLabel}

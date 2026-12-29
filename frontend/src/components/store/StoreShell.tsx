@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ChevronDown,
+  ChevronRight,
   Heart,
   Home,
   MapPin,
@@ -20,6 +21,7 @@ import {
   ShieldCheck,
   ShoppingBag,
   ShoppingCart,
+  Sparkles,
   Trash2,
   User,
   X,
@@ -58,6 +60,7 @@ export function StoreShell({
   const [store, setStore] = useState<any>(() => bootstrapData || getCachedBootstrapSync());
   const [searchQuery, setSearchQuery] = useState("");
   const [mobileDrawer, setMobileDrawer] = useState(false);
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [customer, setCustomer] = useState<{
     name: string;
     phone: string;
@@ -163,6 +166,7 @@ export function StoreShell({
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
+    setMobileSearchOpen(false);
     if (searchQuery.trim()) {
       router.push(`/shop?q=${encodeURIComponent(searchQuery.trim())}`);
     } else {
@@ -392,29 +396,6 @@ export function StoreShell({
           </div>
         </div>
 
-        {/* Mobile Search Bar (< lg) */}
-        {!hideCategoryBar && (
-          <div className="lg:hidden px-3 pb-2.5 pt-0.5 border-t border-slate-100/80 bg-white">
-            <form onSubmit={handleSearch} className="relative">
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={`Search in ${siteName}... (মধু, ঘি, তেল)`}
-                className="w-full h-9 pl-3.5 pr-10 rounded-full bg-slate-100/90 border border-slate-200/80 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-indigo-500"
-              />
-              <button
-                type="submit"
-                aria-label="Search products"
-                style={{ backgroundColor: primaryColor }}
-                className="absolute right-1 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full text-white flex items-center justify-center cursor-pointer"
-              >
-                <Search className="w-3.5 h-3.5" />
-              </button>
-            </form>
-          </div>
-        )}
-
         {/* Desktop Category Navigation Bar (Dynamic Brand Color, Gap, Font Size, Alignment) */}
         {!hideCategoryBar && (
         <nav
@@ -477,10 +458,10 @@ export function StoreShell({
 
       {/* ==================== 4-COLUMN DYNAMIC STORE FOOTER ==================== */}
       {!hideFooter && (
-      <footer style={{ backgroundColor: headerColor }} className="w-full text-slate-300 mt-14 border-t border-white/10">
-        <div className="max-w-[1320px] mx-auto px-4 py-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-8">
+      <footer style={{ backgroundColor: headerColor }} className="w-full text-slate-300 mt-10 sm:mt-14 border-t border-white/10">
+        <div className="max-w-[1320px] mx-auto px-4 py-8 sm:py-12 grid grid-cols-2 lg:grid-cols-5 gap-6 sm:gap-8">
           {/* Brand & Contact */}
-          <div className="lg:col-span-2 space-y-3">
+          <div className="col-span-2 lg:col-span-2 space-y-2.5 sm:space-y-3">
             <div className="flex items-center gap-2.5">
               {footerLogo ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -576,19 +557,20 @@ export function StoreShell({
       <button
         type="button"
         onClick={() => setDrawerOpen(true)}
-        className="hidden md:flex fixed right-0 top-1/2 -translate-y-1/2 z-30 flex-col items-center bg-indigo-600 hover:bg-indigo-700 text-white rounded-l-2xl shadow-lg shadow-indigo-600/25 overflow-hidden transition-colors cursor-pointer"
+        style={{ backgroundColor: primaryColor }}
+        className="flex fixed right-0 top-1/2 -translate-y-1/2 z-30 flex-col items-center hover:opacity-95 text-white rounded-l-xl sm:rounded-l-2xl shadow-lg shadow-indigo-600/25 overflow-hidden transition-opacity cursor-pointer"
       >
-        <div className="px-3 py-2 flex flex-col items-center gap-0.5">
-          <ShoppingBag className="w-4 h-4" />
-          <span className="text-[11px] font-bold whitespace-nowrap">{totalItems} Items</span>
+        <div className="px-2 py-1.5 sm:px-3 sm:py-2 flex flex-col items-center gap-0.5">
+          <ShoppingBag className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+          <span className="text-[9.5px] sm:text-[11px] font-bold whitespace-nowrap">{totalItems} Items</span>
         </div>
-        <div className="w-full px-3 py-1.5 bg-[#0E1525] text-[11px] font-bold text-indigo-200 whitespace-nowrap">
+        <div className="w-full px-2 py-1 sm:px-3 sm:py-1.5 bg-[#0E1525] text-[9.5px] sm:text-[11px] font-bold text-indigo-200 whitespace-nowrap text-center">
           {formatBDT(subtotal)}
         </div>
       </button>
 
       {/* ==================== FLOATING LIVE CHAT WIDGET ==================== */}
-      <div className="fixed bottom-20 lg:bottom-5 right-4 z-40">
+      <div className="fixed bottom-[70px] lg:bottom-5 right-3 sm:right-4 z-40">
         {chatOpen ? (
           <div className="w-[calc(100vw-2rem)] max-w-[360px] rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden flex flex-col">
             {/* Branded Chat Header */}
@@ -869,51 +851,193 @@ export function StoreShell({
       {mobileDrawer && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
           <div
-            className="fixed inset-0 bg-slate-900/40 backdrop-blur-[2px]"
+            className="fixed inset-0 bg-slate-900/50 backdrop-blur-[2px]"
             onClick={() => setMobileDrawer(false)}
           />
-          <div className="relative z-10 w-72 bg-white h-full shadow-2xl flex flex-col">
-            <div className="p-4 bg-[#0E1525] text-white flex items-center justify-between">
-              <span className="font-bold text-sm">{siteName}</span>
-              <button type="button" onClick={() => setMobileDrawer(false)}>
+          <div className="relative z-10 w-[80%] max-w-[305px] bg-[#F5F7FB] h-full shadow-2xl flex flex-col">
+            <div className="px-4 py-3.5 bg-white border-b border-slate-200/80 flex items-center justify-between">
+              <span className="font-bold text-sm text-slate-900">{siteName}</span>
+              <button
+                type="button"
+                onClick={() => setMobileDrawer(false)}
+                className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center cursor-pointer"
+                aria-label="Close menu"
+              >
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="flex-1 overflow-y-auto p-3 space-y-1 text-xs">
+
+            <div className="flex-1 overflow-y-auto p-3.5 space-y-4">
+              {/* Top Greeting Banner Card */}
               <Link
-                href="/shop"
+                href={customer ? "/account" : "/login"}
                 onClick={() => setMobileDrawer(false)}
-                className="block px-3 py-2 rounded-lg font-semibold text-indigo-700 bg-indigo-50"
+                style={{ backgroundColor: primaryColor }}
+                className="flex items-center gap-3 p-3.5 rounded-2xl text-white shadow-sm"
               >
-                All Products
+                <div className="w-11 h-11 rounded-full bg-white/20 border border-white/30 overflow-hidden flex items-center justify-center shrink-0 text-sm font-bold">
+                  {customer?.avatar ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={customer.avatar}
+                      alt={customer.name}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <User className="w-5 h-5 text-white" />
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-[11px] text-white/80 font-medium">
+                    {customer ? "Welcome back," : "Hello there!"}
+                  </div>
+                  <div className="text-sm font-bold truncate">
+                    {customer ? customer.name : "Sign In / Register"}
+                  </div>
+                </div>
+                <ChevronRight className="w-4 h-4 text-white/80 shrink-0" />
               </Link>
-              {headerCategories.map((c) => (
+
+              {/* Categories Card */}
+              <div className="bg-white rounded-2xl border border-slate-200/80 overflow-hidden divide-y divide-slate-100">
                 <Link
-                  key={c._id}
-                  href={`/shop?category=${encodeURIComponent(c.name)}`}
+                  href="/shop?offer=true"
                   onClick={() => setMobileDrawer(false)}
-                  className="block px-3 py-2 rounded-lg font-medium text-slate-700 hover:bg-slate-100"
+                  className="flex items-center justify-between px-3.5 py-3 text-xs font-bold text-amber-600 hover:bg-amber-50/60"
                 >
-                  {c.name}
-                </Link>
-              ))}
-              <div className="pt-3 mt-3 border-t border-slate-100 space-y-1">
-                <Link href="/track/order" onClick={() => setMobileDrawer(false)} className="block px-3 py-2 text-slate-600">
-                  Track Order
-                </Link>
-                <Link href="/faqs" onClick={() => setMobileDrawer(false)} className="block px-3 py-2 text-slate-600">
-                  FAQs
+                  <span className="inline-flex items-center gap-2">
+                    <Sparkles className="w-3.5 h-3.5" /> Offer Zone
+                  </span>
+                  <ChevronRight className="w-4 h-4 text-slate-400" />
                 </Link>
                 <Link
-                  href={customer ? "/account" : "/login"}
+                  href="/shop"
                   onClick={() => setMobileDrawer(false)}
-                  className="block px-3 py-2 text-indigo-600 font-semibold"
+                  className="flex items-center justify-between px-3.5 py-3 text-xs font-semibold text-indigo-700 hover:bg-indigo-50/60"
                 >
-                  {customer ? "Customer Dashboard" : "Sign In / Register"}
+                  <span>All Products</span>
+                  <ChevronRight className="w-4 h-4 text-slate-400" />
                 </Link>
+                {headerCategories.map((c) => (
+                  <Link
+                    key={c._id}
+                    href={`/shop?category=${encodeURIComponent(c.name)}`}
+                    onClick={() => setMobileDrawer(false)}
+                    className="flex items-center justify-between px-3.5 py-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                  >
+                    <span className="truncate">{c.name}</span>
+                    <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                  </Link>
+                ))}
+              </div>
+
+              {/* Quick Links Section */}
+              <div className="space-y-2">
+                <div className="px-1">
+                  <div className="text-xs font-bold text-slate-900">Quick Links</div>
+                  <div className="w-8 h-0.5 rounded-full mt-1" style={{ backgroundColor: primaryColor }} />
+                </div>
+                <div className="bg-white rounded-2xl border border-slate-200/80 overflow-hidden divide-y divide-slate-100 text-xs">
+                  <Link
+                    href="/wishlist"
+                    onClick={() => setMobileDrawer(false)}
+                    className="flex items-center justify-between px-3.5 py-2.5 font-medium text-slate-700 hover:bg-slate-50"
+                  >
+                    <span>My Wishlist {wishlist.length > 0 ? `(${wishlist.length})` : ""}</span>
+                    <ChevronRight className="w-4 h-4 text-slate-400" />
+                  </Link>
+                  <Link
+                    href="/track/order"
+                    onClick={() => setMobileDrawer(false)}
+                    className="flex items-center justify-between px-3.5 py-2.5 font-medium text-slate-700 hover:bg-slate-50"
+                  >
+                    <span>Track Order</span>
+                    <ChevronRight className="w-4 h-4 text-slate-400" />
+                  </Link>
+                  <Link
+                    href="/faqs"
+                    onClick={() => setMobileDrawer(false)}
+                    className="flex items-center justify-between px-3.5 py-2.5 font-medium text-slate-700 hover:bg-slate-50"
+                  >
+                    <span>FAQs</span>
+                    <ChevronRight className="w-4 h-4 text-slate-400" />
+                  </Link>
+                  <Link
+                    href="/page/about-us"
+                    onClick={() => setMobileDrawer(false)}
+                    className="flex items-center justify-between px-3.5 py-2.5 font-medium text-slate-700 hover:bg-slate-50"
+                  >
+                    <span>About Us</span>
+                    <ChevronRight className="w-4 h-4 text-slate-400" />
+                  </Link>
+                </div>
               </div>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* ==================== MOBILE SEARCH MODAL ==================== */}
+      {mobileSearchOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden flex flex-col bg-slate-900/50 backdrop-blur-[2px]">
+          <div className="bg-white p-4 rounded-b-2xl shadow-xl space-y-4">
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-bold text-slate-900">Search Products</span>
+              <button
+                type="button"
+                onClick={() => setMobileSearchOpen(false)}
+                className="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center cursor-pointer"
+                aria-label="Close search"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form onSubmit={handleSearch} className="relative">
+              <input
+                type="text"
+                autoFocus
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder={`Search in ${siteName}... (মধু, ঘি, সরিষার তেল)`}
+                className="w-full h-11 pl-4 pr-12 rounded-xl bg-slate-100 border border-slate-200 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-indigo-500"
+              />
+              <button
+                type="submit"
+                aria-label="Search"
+                style={{ backgroundColor: primaryColor }}
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg text-white flex items-center justify-center cursor-pointer"
+              >
+                <Search className="w-4 h-4" />
+              </button>
+            </form>
+            {headerCategories.length > 0 && (
+              <div className="space-y-2">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  Popular Categories
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  <Link
+                    href="/shop?offer=true"
+                    onClick={() => setMobileSearchOpen(false)}
+                    className="px-3 py-1.5 rounded-full bg-amber-50 border border-amber-200 text-amber-700 text-xs font-semibold"
+                  >
+                    Offer Zone
+                  </Link>
+                  {headerCategories.slice(0, 6).map((cat) => (
+                    <Link
+                      key={cat._id}
+                      href={`/shop?category=${encodeURIComponent(cat.name)}`}
+                      onClick={() => setMobileSearchOpen(false)}
+                      className="px-3 py-1.5 rounded-full bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 text-xs font-medium"
+                    >
+                      {cat.name}
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+          <div className="flex-1" onClick={() => setMobileSearchOpen(false)} />
         </div>
       )}
 
@@ -968,13 +1092,13 @@ export function StoreShell({
       {/* ==================== FIXED MOBILE BOTTOM NAV ==================== */}
       <nav
         style={{ backgroundColor: primaryColor }}
-        className="lg:hidden fixed bottom-0 inset-x-0 h-15 text-white z-40 grid grid-cols-5 shadow-[0_-4px_16px_rgba(15,23,42,0.12)]"
+        className="lg:hidden fixed bottom-0 inset-x-0 h-14 text-white z-40 grid grid-cols-5 shadow-[0_-4px_16px_rgba(15,23,42,0.12)]"
       >
         <Link
           href="/"
           className="flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold tracking-wide"
         >
-          <Home className="w-5 h-5" />
+          <Home className="w-[18px] h-[18px]" />
           <span>HOME</span>
         </Link>
         <button
@@ -982,7 +1106,7 @@ export function StoreShell({
           onClick={() => setMobileDrawer(true)}
           className="flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold tracking-wide cursor-pointer"
         >
-          <Menu className="w-5 h-5" />
+          <Menu className="w-[18px] h-[18px]" />
           <span>MENU</span>
         </button>
         <button
@@ -991,25 +1115,26 @@ export function StoreShell({
           className="relative flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold tracking-wide cursor-pointer"
         >
           <span className="relative">
-            <ShoppingBag className="w-5 h-5" />
+            <ShoppingBag className="w-[18px] h-[18px]" />
             <span className="absolute -top-1.5 -right-2.5 min-w-4 h-4 px-1 rounded-full bg-[#0E1525] text-white text-[9px] font-bold flex items-center justify-center">
               {totalItems}
             </span>
           </span>
           <span>CART</span>
         </button>
-        <Link
-          href="/shop"
-          className="flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold tracking-wide"
+        <button
+          type="button"
+          onClick={() => setMobileSearchOpen(true)}
+          className="flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold tracking-wide cursor-pointer"
         >
-          <Search className="w-5 h-5" />
+          <Search className="w-[18px] h-[18px]" />
           <span>SEARCH</span>
-        </Link>
+        </button>
         <Link
           href={customer ? "/account" : "/login"}
           className="flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold tracking-wide"
         >
-          <User className="w-5 h-5" />
+          <User className="w-[18px] h-[18px]" />
           <span>ACCOUNT</span>
         </Link>
       </nav>

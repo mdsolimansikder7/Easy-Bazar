@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -41,7 +41,13 @@ function getCategoryImage(cat: any): string {
 export default function StorefrontHomePage() {
   const [data, setData] = useState<any>(() => getCachedBootstrapSync());
   const [slideIdx, setSlideIdx] = useState(0);
+  const catScrollRef = useRef<HTMLDivElement>(null);
   const { addItem } = useCart();
+
+  const scrollCategories = (dir: -1 | 1) => {
+    if (!catScrollRef.current) return;
+    catScrollRef.current.scrollBy({ left: dir * 240, behavior: "smooth" });
+  };
 
   useEffect(() => {
     getStoreBootstrap().then(setData).catch(() => {});
@@ -92,7 +98,7 @@ export default function StorefrontHomePage() {
     const matched = categoryRows.filter((r) => r.placement === placement);
     if (!matched.length) return null;
     return (
-      <div className="space-y-10">
+      <div className="space-y-7 sm:space-y-10">
         {matched.map((row) => {
           const rowProducts = products
             .filter((p) =>
@@ -103,24 +109,28 @@ export default function StorefrontHomePage() {
             .slice(0, row.productsCount || 8);
           const list = rowProducts.length ? rowProducts : products.slice(0, 4);
           return (
-            <section key={row._id} className="space-y-4">
-              <div className="flex items-center justify-between">
-                <h2 className="text-lg font-bold text-slate-900">{row.title}</h2>
+            <section key={row._id} className="w-full min-w-0 space-y-3.5 sm:space-y-4">
+              <div className="flex items-end justify-between gap-2">
+                <div>
+                  <h2 className="text-base sm:text-lg font-bold text-slate-900">{row.title}</h2>
+                  <div className="w-10 h-0.5 rounded-full mt-1" style={{ backgroundColor: primaryColor }} />
+                </div>
                 <Link
                   href={`/shop?category=${encodeURIComponent(row.categoryName)}`}
-                  className="px-3.5 py-1.5 rounded-full bg-white border border-slate-200 text-xs font-semibold text-indigo-700 hover:bg-indigo-50"
+                  className="inline-flex items-center gap-1 text-[11px] sm:text-xs font-bold uppercase tracking-wide text-indigo-600 hover:text-indigo-700 shrink-0"
                 >
-                  See All
+                  View All <ArrowRight className="w-3.5 h-3.5" />
                 </Link>
               </div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-4">
+              <div className="w-full flex overflow-x-auto no-scrollbar snap-x snap-mandatory gap-2.5 pb-1 sm:grid sm:grid-cols-3 lg:grid-cols-4 sm:gap-4">
                 {list.map((p) => (
-                  <ProductCard
-                    key={p._id}
-                    product={p}
-                    shopSettings={shopSettings}
-                    primaryColor={primaryColor}
-                  />
+                  <div key={p._id} className="w-[47.5%] shrink-0 snap-start sm:w-auto">
+                    <ProductCard
+                      product={p}
+                      shopSettings={shopSettings}
+                      primaryColor={primaryColor}
+                    />
+                  </div>
                 ))}
               </div>
             </section>
@@ -139,7 +149,7 @@ export default function StorefrontHomePage() {
         if (!sliderOpts.enabled) return null;
         return (
           <section key={sec._id} className="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4">
-            <div className="lg:col-span-8 relative rounded-2xl overflow-hidden bg-[#0E1525] min-h-[205px] sm:min-h-[340px] flex items-center">
+            <div className="lg:col-span-8 relative rounded-xl sm:rounded-2xl overflow-hidden bg-[#0E1525] min-h-[190px] sm:min-h-[340px] flex items-center">
               {heroSlides.length > 0 ? (
                 <>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -154,14 +164,14 @@ export default function StorefrontHomePage() {
                     alt={heroSlides[slideIdx]?.title}
                     className="sm:hidden absolute inset-0 w-full h-full object-cover opacity-55"
                   />
-                  <div className="relative z-10 p-5 sm:p-10 max-w-lg space-y-2.5 sm:space-y-3 text-white">
+                  <div className="relative z-10 p-4 pb-8 sm:p-10 max-w-lg space-y-2 sm:space-y-3 text-white">
                     <span className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-indigo-500/25 border border-indigo-300/30 text-[10px] sm:text-[11px] font-semibold text-indigo-100">
                       <Sparkles className="w-3 h-3 sm:w-3.5 sm:h-3.5" /> {data?.settings?.general?.siteName || "Easy Bazar"}
                     </span>
-                    <h1 className="text-xl sm:text-4xl font-bold tracking-tight leading-tight">
+                    <h1 className="text-lg sm:text-4xl font-bold tracking-tight leading-tight">
                       {heroSlides[slideIdx]?.title}
                     </h1>
-                    <p className="text-[11.5px] sm:text-sm text-slate-200 line-clamp-2 sm:line-clamp-none">
+                    <p className="text-[11px] sm:text-sm text-slate-200 line-clamp-2 sm:line-clamp-none">
                       {data?.settings?.general?.tagline ||
                         "১০০% খাঁটি প্রাকৃতিক মধু, গাওয়া ঘি, সরিষার তেল ও নিরাপদ দৈনন্দিন পণ্য — সারাদেশে দ্রুত হোম ডেলিভারি।"}
                     </p>
@@ -169,7 +179,7 @@ export default function StorefrontHomePage() {
                       <Link
                         href={heroSlides[slideIdx]?.link || "/shop"}
                         style={{ backgroundColor: primaryColor }}
-                        className="inline-flex items-center gap-1.5 sm:gap-2 px-4 sm:px-5 py-2 sm:py-2.5 rounded-xl text-white text-xs font-semibold shadow-md hover:opacity-90 transition-opacity"
+                        className="inline-flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-5 py-1.5 sm:py-2.5 rounded-xl text-white text-[11.5px] sm:text-xs font-semibold shadow-md hover:opacity-90 transition-opacity"
                       >
                         Shop Now <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                       </Link>
@@ -182,28 +192,28 @@ export default function StorefrontHomePage() {
                         onClick={() =>
                           setSlideIdx((slideIdx - 1 + heroSlides.length) % heroSlides.length)
                         }
-                        className="absolute left-3 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-full bg-white/85 text-slate-800 flex items-center justify-center cursor-pointer"
+                        className="hidden sm:flex absolute left-3 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-full bg-white/85 text-slate-800 items-center justify-center cursor-pointer"
                       >
                         <ChevronLeft className="w-4 h-4" />
                       </button>
                       <button
                         type="button"
                         onClick={() => setSlideIdx((slideIdx + 1) % heroSlides.length)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-full bg-white/85 text-slate-800 flex items-center justify-center cursor-pointer"
+                        className="hidden sm:flex absolute right-3 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-full bg-white/85 text-slate-800 items-center justify-center cursor-pointer"
                       >
                         <ChevronRight className="w-4 h-4" />
                       </button>
                     </>
                   )}
                   {sliderOpts.showDots && heroSlides.length > 1 && (
-                    <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-10 flex gap-1.5">
+                    <div className="absolute bottom-3 left-4 sm:left-1/2 sm:-translate-x-1/2 z-10 flex gap-1.5">
                       {heroSlides.map((_: any, i: number) => (
                         <button
                           key={i}
                           type="button"
                           onClick={() => setSlideIdx(i)}
                           className={`h-1.5 rounded-full transition-all cursor-pointer ${
-                            i === slideIdx ? "w-6 bg-white" : "w-1.5 bg-white/50"
+                            i === slideIdx ? "w-5 sm:w-6 bg-white" : "w-1.5 bg-white/50"
                           }`}
                         />
                       ))}
@@ -222,11 +232,8 @@ export default function StorefrontHomePage() {
               )}
             </div>
 
-            <div
-              className={`lg:col-span-4 rounded-2xl overflow-hidden bg-indigo-950 relative min-h-[220px] flex flex-col justify-end p-6 text-white ${
-                sliderOpts.hideSideOnMobile ? "hidden lg:flex" : "flex"
-              }`}
-            >
+            {/* Side Banner hidden on mobile for clean compact hero */}
+            <div className="hidden lg:flex lg:col-span-4 rounded-2xl overflow-hidden bg-indigo-950 relative min-h-[220px] flex-col justify-end p-6 text-white">
               {sideBanners[0]?.desktopImage && (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
@@ -256,11 +263,11 @@ export default function StorefrontHomePage() {
       case "hero_badges":
         if (!badges.length) return null;
         return (
-          <section key={sec._id} className="w-full flex flex-wrap items-center justify-center gap-2 sm:gap-2.5">
+          <section key={sec._id} className="w-full flex overflow-x-auto no-scrollbar sm:flex-wrap items-center sm:justify-center gap-2 sm:gap-2.5 pb-0.5">
             {badges.map((b) => (
               <div
                 key={b._id}
-                className="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1.5 sm:py-2 rounded-full bg-white border border-slate-200/80 shadow-2xs text-[11px] sm:text-xs font-medium text-slate-700"
+                className="shrink-0 inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1.5 sm:py-2 rounded-full bg-white border border-slate-200/80 shadow-2xs text-[11px] sm:text-xs font-medium text-slate-700 whitespace-nowrap"
               >
                 <Sparkles className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" style={{ color: primaryColor }} />
                 <span>{b.text}</span>
@@ -272,24 +279,24 @@ export default function StorefrontHomePage() {
       case "feature_strip":
         if (!features.length) return null;
         return (
-          <section key={sec._id} className="w-full grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4">
+          <section key={sec._id} className="w-full flex overflow-x-auto no-scrollbar snap-x snap-mandatory gap-2.5 pb-0.5 md:grid md:grid-cols-3 md:gap-4">
             {features.map((f, idx) => (
-              <div key={f._id} className="eb-card p-4 sm:p-5 flex items-start gap-3 sm:gap-3.5">
+              <div key={f._id} className="eb-card w-[76%] shrink-0 snap-start md:w-auto p-3.5 sm:p-5 flex items-start gap-3">
                 <div
-                  className="w-10 h-10 rounded-xl bg-indigo-50 flex items-center justify-center shrink-0"
+                  className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-indigo-50 flex items-center justify-center shrink-0"
                   style={{ color: primaryColor }}
                 >
                   {idx === 0 ? (
-                    <Truck className="w-5 h-5" />
+                    <Truck className="w-4 h-4 sm:w-5 sm:h-5" />
                   ) : idx === 1 ? (
-                    <ShieldCheck className="w-5 h-5" />
+                    <ShieldCheck className="w-4 h-4 sm:w-5 sm:h-5" />
                   ) : (
-                    <CheckCircle2 className="w-5 h-5" />
+                    <CheckCircle2 className="w-4 h-4 sm:w-5 sm:h-5" />
                   )}
                 </div>
-                <div>
-                  <h3 className="text-sm font-bold text-slate-900">{f.title}</h3>
-                  <p className="text-xs text-slate-500 mt-0.5">{f.description}</p>
+                <div className="min-w-0">
+                  <h3 className="text-xs sm:text-sm font-bold text-slate-900">{f.title}</h3>
+                  <p className="text-[11px] sm:text-xs text-slate-500 mt-0.5 line-clamp-2">{f.description}</p>
                 </div>
               </div>
             ))}
@@ -301,32 +308,53 @@ export default function StorefrontHomePage() {
         return (
           <section key={sec._id} className="w-full min-w-0 space-y-4 sm:space-y-6">
             <div className="text-center space-y-1.5">
-              <h2 className="text-lg sm:text-xl font-bold text-slate-900">
-                {sec.title || "Shop by Categories"}
+              <h2 className="text-base sm:text-xl font-bold text-slate-900">
+                {sec.title || "Featured Categories"}
               </h2>
-              <div className="w-12 h-1 rounded-full mx-auto" style={{ backgroundColor: primaryColor }} />
+              <div className="w-10 sm:w-12 h-1 rounded-full mx-auto" style={{ backgroundColor: primaryColor }} />
             </div>
-            {/* Swipeable horizontal row on mobile, clean grid on tablet/desktop */}
-            <div className="w-full flex overflow-x-auto no-scrollbar snap-x snap-mandatory gap-2.5 pb-1 sm:grid sm:grid-cols-4 lg:grid-cols-7 sm:gap-5">
-              {categories.map((cat) => (
-                <Link
-                  key={cat._id}
-                  href={`/shop?category=${encodeURIComponent(cat.name)}`}
-                  className="group flex flex-col items-center text-center w-[104px] shrink-0 snap-start sm:w-auto"
-                >
-                  <div className="w-full aspect-square rounded-2xl bg-white border border-slate-200/75 shadow-[0_2px_12px_rgba(15,23,42,0.04)] group-hover:shadow-md group-hover:border-indigo-200 group-hover:-translate-y-0.5 transition-all duration-200 p-2 sm:p-3 flex items-center justify-center overflow-hidden">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={getCategoryImage(cat)}
-                      alt={cat.name}
-                      className="w-full h-full object-cover rounded-xl group-hover:scale-105 transition-transform duration-200"
-                    />
-                  </div>
-                  <span className="mt-2 text-xs sm:text-[13px] font-semibold text-slate-700 group-hover:text-indigo-600 transition-colors line-clamp-1">
-                    {cat.name}
-                  </span>
-                </Link>
-              ))}
+            {/* Swipeable 3-per-row carousel on mobile with subtle edge arrows, clean grid on tablet/desktop */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => scrollCategories(-1)}
+                aria-label="Scroll categories left"
+                className="sm:hidden absolute -left-1 top-[38%] -translate-y-1/2 z-10 w-7 h-7 rounded-full bg-white/95 border border-slate-200 shadow-md text-slate-700 flex items-center justify-center cursor-pointer"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <div
+                ref={catScrollRef}
+                className="w-full flex overflow-x-auto no-scrollbar snap-x snap-mandatory gap-2.5 pb-1 sm:grid sm:grid-cols-4 lg:grid-cols-7 sm:gap-5"
+              >
+                {categories.map((cat) => (
+                  <Link
+                    key={cat._id}
+                    href={`/shop?category=${encodeURIComponent(cat.name)}`}
+                    className="group flex flex-col items-center text-center w-[31%] min-w-[104px] shrink-0 snap-start sm:w-auto sm:min-w-0"
+                  >
+                    <div className="w-full aspect-square rounded-2xl bg-white border border-slate-200/75 shadow-[0_2px_12px_rgba(15,23,42,0.04)] group-hover:shadow-md group-hover:border-indigo-200 group-hover:-translate-y-0.5 transition-all duration-200 p-2 sm:p-3 flex items-center justify-center overflow-hidden">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={getCategoryImage(cat)}
+                        alt={cat.name}
+                        className="w-full h-full object-cover rounded-xl group-hover:scale-105 transition-transform duration-200"
+                      />
+                    </div>
+                    <span className="mt-2 text-[11.5px] sm:text-[13px] font-semibold text-slate-700 group-hover:text-indigo-600 transition-colors line-clamp-1">
+                      {cat.name}
+                    </span>
+                  </Link>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={() => scrollCategories(1)}
+                aria-label="Scroll categories right"
+                className="sm:hidden absolute -right-1 top-[38%] -translate-y-1/2 z-10 w-7 h-7 rounded-full bg-white/95 border border-slate-200 shadow-md text-slate-700 flex items-center justify-center cursor-pointer"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
             </div>
           </section>
         );
@@ -334,14 +362,26 @@ export default function StorefrontHomePage() {
       case "top_selling":
         if (!topSelling.length) return null;
         return (
-          <section key={sec._id} className="space-y-5">
+          <section key={sec._id} className="space-y-4 sm:space-y-5">
             <div className="text-center space-y-1.5">
-              <h2 className="text-xl font-bold text-slate-900">
-                {sec.title || "Top Selling Items"}
+              <h2 className="text-base sm:text-xl font-bold text-slate-900">
+                {sec.title || "Top Selling Products"}
               </h2>
-              <div className="w-12 h-1 rounded-full mx-auto" style={{ backgroundColor: primaryColor }} />
+              <div className="w-10 sm:w-12 h-1 rounded-full mx-auto" style={{ backgroundColor: primaryColor }} />
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* Mobile: Crisp 2x2 vertical product grid like Ghorer Bazar */}
+            <div className="grid grid-cols-2 gap-2.5 md:hidden">
+              {topSelling.map((p) => (
+                <ProductCard
+                  key={p._id}
+                  product={p}
+                  shopSettings={shopSettings}
+                  primaryColor={primaryColor}
+                />
+              ))}
+            </div>
+            {/* Desktop: 2-column horizontal product cards */}
+            <div className="hidden md:grid md:grid-cols-2 gap-4">
               {topSelling.map((p) => (
                 <ProductCard
                   key={p._id}
@@ -358,30 +398,35 @@ export default function StorefrontHomePage() {
       case "brand_slider":
         if (!brands.length) return null;
         return (
-          <section key={sec._id} className="space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold text-slate-900">{sec.title || "Shop By Brand"}</h2>
+          <section key={sec._id} className="w-full min-w-0 space-y-3.5 sm:space-y-4">
+            <div className="flex items-end justify-between gap-2">
+              <div>
+                <h2 className="text-base sm:text-lg font-bold text-slate-900">
+                  {sec.title || "Our Brands"}
+                </h2>
+                <div className="w-10 h-0.5 rounded-full mt-1" style={{ backgroundColor: primaryColor }} />
+              </div>
               <Link
                 href="/shop"
-                className="px-3.5 py-1.5 rounded-full bg-white border border-slate-200 text-xs font-semibold text-indigo-700 hover:bg-indigo-50"
+                className="inline-flex items-center gap-1 text-[11px] sm:text-xs font-bold uppercase tracking-wide text-indigo-600 hover:text-indigo-700 shrink-0"
               >
-                See All
+                See All <ArrowRight className="w-3.5 h-3.5" />
               </Link>
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+            <div className="w-full flex overflow-x-auto no-scrollbar snap-x snap-mandatory gap-2.5 pb-1 sm:grid sm:grid-cols-4 sm:gap-3.5">
               {brands.map((b) => (
                 <Link
                   key={b._id}
                   href={`/shop?brand=${encodeURIComponent(b.name)}`}
-                  className="eb-card eb-card-hover p-4 flex items-center justify-center gap-3 h-20"
+                  className="eb-card eb-card-hover w-[47%] shrink-0 snap-start sm:w-auto p-3.5 sm:p-4 flex items-center justify-center gap-2.5 h-20"
                 >
                   {b.logo ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={b.logo} alt={b.name} className="max-h-10 object-contain" />
                   ) : (
-                    <div className="flex items-center gap-2 text-slate-800 font-bold text-sm">
-                      <Award className="w-4 h-4" style={{ color: primaryColor }} />
-                      {b.name}
+                    <div className="flex items-center gap-2 text-slate-800 font-bold text-xs sm:text-sm">
+                      <Award className="w-4 h-4 shrink-0" style={{ color: primaryColor }} />
+                      <span className="truncate">{b.name}</span>
                     </div>
                   )}
                 </Link>
@@ -422,53 +467,105 @@ export default function StorefrontHomePage() {
       case "combo_products":
         if (!combos.length || comboCarousel.placement === "Hidden") return null;
         return (
-          <section key={sec._id} className="space-y-4">
-            <h2 className="text-lg font-bold text-slate-900">
-              {comboCarousel.title || sec.title || "Combo Offers"}
-            </h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {combos.map((c) => (
-                <div
-                  key={c._id}
-                  className="eb-card p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
+          <section
+            key={sec._id}
+            className="w-full min-w-0 rounded-2xl bg-indigo-50/70 border border-indigo-100/90 p-3.5 sm:p-6 space-y-3.5 sm:space-y-4"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span
+                  style={{ backgroundColor: primaryColor }}
+                  className="w-7 h-7 rounded-lg text-white flex items-center justify-center shrink-0"
                 >
-                  <div className="space-y-1.5">
-                    <span className="inline-block px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[10.5px] font-bold">
-                      {c.comboLabelBadge || "COMBO DEAL"}
-                    </span>
-                    <h3 className="text-base font-bold text-slate-900">{c.name}</h3>
-                    <p className="text-xs text-slate-500">{c.shortDescription}</p>
-                    <div className="flex items-baseline gap-2 pt-1">
-                      <span className="text-lg font-bold" style={{ color: primaryColor }}>
-                        {formatBDT(c.comboPrice)}
-                      </span>
-                      <span className="text-xs line-through text-slate-400">
-                        {formatBDT(c.regularTotal)}
-                      </span>
-                      <span className="text-xs font-semibold text-emerald-700">
-                        Save {formatBDT(c.savings)}
-                      </span>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    style={{ backgroundColor: primaryColor }}
-                    onClick={() =>
-                      addItem({
-                        productId: c._id,
-                        slug: c.slug,
-                        name: c.name,
-                        variant: "Combo Pack",
-                        image: c.thumbnail || "",
-                        unitPrice: c.comboPrice,
-                      })
-                    }
-                    className="w-full sm:w-auto px-4 py-2.5 rounded-xl text-white text-xs font-semibold shrink-0 hover:opacity-90 cursor-pointer"
+                  <Sparkles className="w-4 h-4" />
+                </span>
+                <h2 className="text-base sm:text-lg font-bold text-slate-900">
+                  {comboCarousel.title || sec.title || "Exclusive Combo Deals"}
+                </h2>
+              </div>
+              <Link
+                href="/shop?offer=true"
+                className="inline-flex items-center gap-1 text-[11px] sm:text-xs font-bold text-indigo-700 hover:underline shrink-0"
+              >
+                View All <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+            <div className="w-full flex overflow-x-auto no-scrollbar snap-x snap-mandatory gap-2.5 pb-1 sm:grid sm:grid-cols-2 sm:gap-4">
+              {combos.map((c) => {
+                const pct =
+                  c.regularTotal > c.comboPrice
+                    ? Math.round(((c.regularTotal - c.comboPrice) / c.regularTotal) * 100)
+                    : 0;
+                return (
+                  <div
+                    key={c._id}
+                    className="bg-white rounded-2xl border border-indigo-100 shadow-2xs w-[68%] shrink-0 snap-start sm:w-auto p-3.5 sm:p-5 flex flex-col justify-between gap-3"
                   >
-                    Add Combo to Cart
-                  </button>
-                </div>
-              ))}
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between gap-1.5">
+                        {pct > 0 ? (
+                          <span className="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold">
+                            Save {pct}%
+                          </span>
+                        ) : (
+                          <span />
+                        )}
+                        <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-bold">
+                          {c.comboLabelBadge || "Combo Offer"}
+                        </span>
+                      </div>
+                      {c.thumbnail && (
+                        <div className="w-full aspect-[16/10] sm:aspect-[16/9] rounded-xl bg-slate-50 overflow-hidden">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={c.thumbnail}
+                            alt={c.name}
+                            className="w-full h-full object-cover"
+                          />
+                        </div>
+                      )}
+                      <h3 className="text-xs sm:text-base font-bold text-slate-900 line-clamp-2">
+                        {c.name}
+                      </h3>
+                      {c.shortDescription && (
+                        <p className="text-[11px] sm:text-xs text-slate-500 line-clamp-2">
+                          {c.shortDescription}
+                        </p>
+                      )}
+                      <div className="flex flex-wrap items-baseline gap-1.5 pt-0.5">
+                        <span className="text-sm sm:text-lg font-bold" style={{ color: primaryColor }}>
+                          {formatBDT(c.comboPrice)}
+                        </span>
+                        <span className="text-[11px] sm:text-xs line-through text-slate-400">
+                          {formatBDT(c.regularTotal)}
+                        </span>
+                        {c.savings > 0 && (
+                          <span className="text-[10px] sm:text-xs font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded">
+                            Save {formatBDT(c.savings)}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      style={{ backgroundColor: primaryColor }}
+                      onClick={() =>
+                        addItem({
+                          productId: c._id,
+                          slug: c.slug,
+                          name: c.name,
+                          variant: "Combo Pack",
+                          image: c.thumbnail || "",
+                          unitPrice: c.comboPrice,
+                        })
+                      }
+                      className="w-full h-8 sm:h-10 rounded-xl text-white text-[11px] sm:text-xs font-semibold hover:opacity-90 cursor-pointer"
+                    >
+                      Add Combo to Cart
+                    </button>
+                  </div>
+                );
+              })}
             </div>
           </section>
         );
@@ -479,8 +576,21 @@ export default function StorefrontHomePage() {
       case "just_for_you":
         if (!justForYou.length) return null;
         return (
-          <section key={sec._id} className="w-full space-y-4">
-            <h2 className="text-lg font-bold text-slate-900">{sec.title || "Just For You"}</h2>
+          <section key={sec._id} className="w-full space-y-3.5 sm:space-y-4">
+            <div className="flex items-end justify-between gap-2">
+              <div>
+                <h2 className="text-base sm:text-lg font-bold text-slate-900">
+                  {sec.title || "Just For You"}
+                </h2>
+                <div className="w-10 h-0.5 rounded-full mt-1" style={{ backgroundColor: primaryColor }} />
+              </div>
+              <Link
+                href="/shop"
+                className="inline-flex items-center gap-1 text-[11px] sm:text-xs font-bold uppercase tracking-wide text-indigo-600 hover:text-indigo-700 shrink-0"
+              >
+                View All <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-4">
               {justForYou.map((p) => (
                 <ProductCard
@@ -497,34 +607,32 @@ export default function StorefrontHomePage() {
       case "customer_reviews":
         if (!reviews.length) return null;
         return (
-          <section key={sec._id} className="space-y-5">
+          <section key={sec._id} className="w-full min-w-0 space-y-4 sm:space-y-5">
             <div className="text-center space-y-1.5">
-              <h2 className="text-xl font-bold text-slate-900">
+              <h2 className="text-base sm:text-xl font-bold text-slate-900">
                 {sec.title || "Customer Reviews"}
               </h2>
-              <div className="w-12 h-1 rounded-full mx-auto" style={{ backgroundColor: primaryColor }} />
+              <div className="w-10 sm:w-12 h-1 rounded-full mx-auto" style={{ backgroundColor: primaryColor }} />
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="w-full flex overflow-x-auto no-scrollbar snap-x snap-mandatory gap-3 pb-1 md:grid md:grid-cols-2 md:gap-4">
               {reviews.map((r) => (
-                <div key={r._id} className="eb-card p-5 space-y-3">
-                  <p className="text-sm text-slate-700 leading-relaxed">&ldquo;{r.reviewText}&rdquo;</p>
-                  <div className="flex items-center justify-between pt-2 border-t border-slate-100">
-                    <div className="flex items-center gap-2.5">
-                      <div
-                        style={{ backgroundColor: primaryColor }}
-                        className="w-9 h-9 rounded-full text-white font-bold text-xs flex items-center justify-center"
-                      >
-                        {r.customerName?.[0]?.toUpperCase() || "C"}
-                      </div>
-                      <div>
-                        <div className="text-xs font-bold text-slate-900">{r.customerName}</div>
-                        <div className="text-[11px] text-slate-400">{r.subtitle}</div>
-                      </div>
+                <div key={r._id} className="eb-card w-[88%] shrink-0 snap-center md:w-auto p-4 sm:p-5 space-y-3">
+                  <div className="flex items-center gap-0.5 text-amber-400">
+                    {Array.from({ length: r.rating || 5 }).map((_, i) => (
+                      <Star key={i} className="w-3.5 h-3.5 fill-amber-400" />
+                    ))}
+                  </div>
+                  <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">&ldquo;{r.reviewText}&rdquo;</p>
+                  <div className="flex items-center gap-2.5 pt-2 border-t border-slate-100">
+                    <div
+                      style={{ backgroundColor: primaryColor }}
+                      className="w-8 h-8 sm:w-9 sm:h-9 rounded-full text-white font-bold text-xs flex items-center justify-center shrink-0"
+                    >
+                      {r.customerName?.[0]?.toUpperCase() || "C"}
                     </div>
-                    <div className="flex items-center gap-0.5 text-amber-400">
-                      {Array.from({ length: r.rating || 5 }).map((_, i) => (
-                        <Star key={i} className="w-3.5 h-3.5 fill-amber-400" />
-                      ))}
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-slate-900 truncate">{r.customerName}</div>
+                      <div className="text-[11px] text-slate-400 truncate">{r.subtitle}</div>
                     </div>
                   </div>
                 </div>

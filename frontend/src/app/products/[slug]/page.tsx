@@ -101,9 +101,9 @@ export default function ProductDetailPage() {
 
   return (
     <StoreShell>
-      <div className="max-w-[1320px] mx-auto px-4 py-6 space-y-10">
+      <div className="w-full min-w-0 max-w-[1320px] mx-auto px-3 sm:px-4 py-4 sm:py-6 space-y-6 sm:space-y-10">
         {/* Main 2-Column Product Card */}
-        <div className="eb-card p-5 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-8">
+        <div className="eb-card p-4 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-8">
           {/* Left Image */}
           <div className="lg:col-span-5 relative aspect-square rounded-2xl bg-slate-50 border border-slate-100 overflow-hidden flex items-center justify-center">
             {discountPct > 0 && (
@@ -132,14 +132,14 @@ export default function ProductDetailPage() {
                   type="button"
                   onClick={() => toggleWishlist(product._id)}
                   className={cn(
-                    "shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-semibold transition-colors cursor-pointer",
+                    "shrink-0 inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full border text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer",
                     isWished
                       ? "bg-rose-50 border-rose-200 text-rose-600"
                       : "bg-white border-slate-200 text-slate-600 hover:border-rose-200 hover:text-rose-600"
                   )}
                 >
                   <Heart className={cn("w-4 h-4", isWished && "fill-rose-500 text-rose-600")} />
-                  <span>{isWished ? "Saved" : "Add to Wishlist"}</span>
+                  <span className="hidden sm:inline">{isWished ? "Saved" : "Add to Wishlist"}</span>
                 </button>
               </div>
               <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500">
@@ -359,7 +359,7 @@ export default function ProductDetailPage() {
         {related.length > 0 && (
           <section className="space-y-4">
             <h2 className="text-lg font-bold text-slate-900">Related Products</h2>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-4">
               {related.slice(0, 4).map((p: any) => (
                 <ProductCard key={p._id} product={p} />
               ))}

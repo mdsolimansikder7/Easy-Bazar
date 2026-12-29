@@ -11,6 +11,8 @@
     font-family: var(--font-jakarta), var(--font-bangla), ui-sans-serif, system-ui, sans-serif;
     background-color: #f5f7fb;
     color: #0f172a;
+    max-width: 100%;
+    overflow-x: clip;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }

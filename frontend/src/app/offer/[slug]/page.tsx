@@ -137,7 +137,7 @@ export default function PublicOfferLandingPage() {
 
   return (
     <StoreShell>
-      <div className="max-w-4xl mx-auto px-4 py-8 space-y-8">
+      <div className="w-full min-w-0 max-w-4xl mx-auto px-3 sm:px-4 py-5 sm:py-8 space-y-6 sm:space-y-8">
         {/* Hero Funnel Section */}
         <div className="eb-card overflow-hidden">
           <div

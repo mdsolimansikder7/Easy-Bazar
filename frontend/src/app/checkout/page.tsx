@@ -292,12 +292,12 @@ export default function CheckoutPage() {
     <StoreShell bootstrapData={bootstrap}>
       <form
         onSubmit={placeOrder}
-        className="max-w-[1200px] mx-auto px-4 py-8 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start"
+        className="w-full min-w-0 max-w-[1200px] mx-auto px-3 sm:px-4 py-5 sm:py-8 grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start"
       >
         {/* Left Column: Steps 1, 2, 3 */}
-        <div className="lg:col-span-7 space-y-5">
+        <div className="lg:col-span-7 min-w-0 space-y-4 sm:space-y-5">
           {/* 1 Delivery Information */}
-          <div className="eb-card p-6 space-y-4">
+          <div className="eb-card p-4 sm:p-6 space-y-4">
             <div className="flex items-center gap-2.5">
               <span className="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-bold flex items-center justify-center">
                 1
@@ -355,7 +355,7 @@ export default function CheckoutPage() {
           </div>
 
           {/* 2 Delivery Zone */}
-          <div className="eb-card p-6 space-y-4">
+          <div className="eb-card p-4 sm:p-6 space-y-4">
             <div className="flex items-center gap-2.5">
               <span className="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-bold flex items-center justify-center">
                 2
@@ -402,7 +402,7 @@ export default function CheckoutPage() {
           </div>
 
           {/* 3 Payment Method */}
-          <div className="eb-card p-6 space-y-4">
+          <div className="eb-card p-4 sm:p-6 space-y-4">
             <div className="flex items-center gap-2.5">
               <span className="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-bold flex items-center justify-center">
                 3

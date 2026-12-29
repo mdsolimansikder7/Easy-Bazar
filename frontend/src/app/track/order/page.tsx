@@ -41,7 +41,7 @@ function TrackOrderContent() {
 
   return (
     <StoreShell>
-      <div className="max-w-3xl mx-auto px-4 py-10 space-y-6">
+      <div className="w-full min-w-0 max-w-3xl mx-auto px-3 sm:px-4 py-6 sm:py-10 space-y-6">
         <div className="eb-card p-6 sm:p-8 text-center space-y-3">
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 text-[11px] font-bold">
             ● LIVE ORDER TRACKING

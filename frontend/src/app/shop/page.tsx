@@ -86,7 +86,7 @@ function ShopContent() {
 
   return (
     <StoreShell bootstrapData={bootstrap}>
-      <div className="max-w-[1320px] mx-auto px-3 sm:px-4 py-4 sm:py-6 space-y-4 sm:space-y-5">
+      <div className="w-full min-w-0 max-w-[1320px] mx-auto px-3 sm:px-4 py-4 sm:py-6 space-y-4 sm:space-y-5">
         {/* Full-Width Collection / Offer Zone Header Bar */}
         <div className="eb-card px-4 sm:px-5 py-3.5 sm:py-4 flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -329,8 +329,8 @@ function ShopContent() {
               <div
                 className={cn(
                   view === "grid"
-                    ? "grid grid-cols-2 sm:grid-cols-3 gap-4"
-                    : "grid grid-cols-1 gap-4"
+                    ? "grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-4"
+                    : "grid grid-cols-1 gap-3 sm:gap-4"
                 )}
               >
                 {visibleProducts.map((p) => (

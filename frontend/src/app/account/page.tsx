@@ -338,7 +338,7 @@ export default function CustomerDashboardPage() {
 
   return (
     <StoreShell>
-      <div className="max-w-[1320px] mx-auto px-4 py-8">
+      <div className="w-full min-w-0 max-w-[1320px] mx-auto px-3 sm:px-4 py-5 sm:py-8">
         <input
           ref={fileRef}
           type="file"
@@ -367,7 +367,7 @@ export default function CustomerDashboardPage() {
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* ==================== LEFT SIDEBAR ==================== */}
-            <aside className="lg:col-span-3 space-y-4">
+            <aside className="lg:col-span-3 min-w-0 space-y-4">
               <div className="eb-card p-5 text-center space-y-3">
                 <div className="relative w-20 h-20 mx-auto">
                   <div className="w-20 h-20 rounded-full overflow-hidden bg-indigo-600 text-white flex items-center justify-center text-xl font-bold ring-4 ring-indigo-50">
@@ -447,7 +447,7 @@ export default function CustomerDashboardPage() {
             </aside>
 
             {/* ==================== RIGHT MAIN CONTENT ==================== */}
-            <section className="lg:col-span-9 space-y-6">
+            <section className="lg:col-span-9 min-w-0 space-y-6">
               {/* ---------- OVERVIEW TAB ---------- */}
               {tab === "overview" && (
                 <>

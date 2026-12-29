@@ -263,10 +263,10 @@ export function StoreShell({
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F5F7FB] text-slate-900 pb-20 lg:pb-0 overflow-x-clip">
+    <div className="min-h-screen w-full max-w-full flex flex-col bg-[#F5F7FB] text-slate-900 pb-20 lg:pb-0 overflow-x-clip">
       {/* ==================== DESKTOP & MOBILE HEADER ==================== */}
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-2xs">
-        <div className="max-w-[1320px] mx-auto px-3 sm:px-4 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-4">
+      <header className="sticky top-0 z-40 w-full bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-2xs">
+        <div className="w-full max-w-[1320px] mx-auto px-3 sm:px-4 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-4">
           {/* Mobile Menu Button */}
           <button
             type="button"
@@ -292,7 +292,7 @@ export function StoreShell({
               <img
                 src="/logo.svg"
                 alt={siteName}
-                className="h-10 w-auto object-contain"
+                className="h-8 sm:h-10 w-auto object-contain"
               />
             )}
           </Link>
@@ -473,11 +473,11 @@ export function StoreShell({
       </header>
 
       {/* ==================== MAIN PAGE CONTENT ==================== */}
-      <main className="flex-1 flex flex-col">{children}</main>
+      <main className={cn("flex-1 w-full min-w-0", hideFooter && "flex flex-col")}>{children}</main>
 
       {/* ==================== 4-COLUMN DYNAMIC STORE FOOTER ==================== */}
       {!hideFooter && (
-      <footer style={{ backgroundColor: headerColor }} className="text-slate-300 mt-14 border-t border-white/10">
+      <footer style={{ backgroundColor: headerColor }} className="w-full text-slate-300 mt-14 border-t border-white/10">
         <div className="max-w-[1320px] mx-auto px-4 py-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-8">
           {/* Brand & Contact */}
           <div className="lg:col-span-2 space-y-3">

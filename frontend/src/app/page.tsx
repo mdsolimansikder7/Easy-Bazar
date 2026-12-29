@@ -256,14 +256,14 @@ export default function StorefrontHomePage() {
       case "hero_badges":
         if (!badges.length) return null;
         return (
-          <section key={sec._id} className="flex flex-wrap items-center justify-center gap-2.5">
+          <section key={sec._id} className="w-full flex flex-wrap items-center justify-center gap-2 sm:gap-2.5">
             {badges.map((b) => (
               <div
                 key={b._id}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white border border-slate-200/80 shadow-2xs text-xs font-medium text-slate-700"
+                className="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1.5 sm:py-2 rounded-full bg-white border border-slate-200/80 shadow-2xs text-[11px] sm:text-xs font-medium text-slate-700"
               >
-                <Sparkles className="w-3.5 h-3.5" style={{ color: primaryColor }} />
-                {b.text}
+                <Sparkles className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" style={{ color: primaryColor }} />
+                <span>{b.text}</span>
               </div>
             ))}
           </section>
@@ -272,9 +272,9 @@ export default function StorefrontHomePage() {
       case "feature_strip":
         if (!features.length) return null;
         return (
-          <section key={sec._id} className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <section key={sec._id} className="w-full grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4">
             {features.map((f, idx) => (
-              <div key={f._id} className="eb-card p-5 flex items-start gap-3.5">
+              <div key={f._id} className="eb-card p-4 sm:p-5 flex items-start gap-3 sm:gap-3.5">
                 <div
                   className="w-10 h-10 rounded-xl bg-indigo-50 flex items-center justify-center shrink-0"
                   style={{ color: primaryColor }}
@@ -299,7 +299,7 @@ export default function StorefrontHomePage() {
       case "featured_categories":
         if (!categories.length) return null;
         return (
-          <section key={sec._id} className="space-y-4 sm:space-y-6">
+          <section key={sec._id} className="w-full min-w-0 space-y-4 sm:space-y-6">
             <div className="text-center space-y-1.5">
               <h2 className="text-lg sm:text-xl font-bold text-slate-900">
                 {sec.title || "Shop by Categories"}
@@ -307,12 +307,12 @@ export default function StorefrontHomePage() {
               <div className="w-12 h-1 rounded-full mx-auto" style={{ backgroundColor: primaryColor }} />
             </div>
             {/* Swipeable horizontal row on mobile, clean grid on tablet/desktop */}
-            <div className="flex overflow-x-auto snap-x snap-mandatory gap-3 pb-1 -mx-1 px-1 sm:mx-0 sm:px-0 sm:grid sm:grid-cols-4 lg:grid-cols-7 sm:gap-5">
+            <div className="w-full flex overflow-x-auto no-scrollbar snap-x snap-mandatory gap-2.5 pb-1 sm:grid sm:grid-cols-4 lg:grid-cols-7 sm:gap-5">
               {categories.map((cat) => (
                 <Link
                   key={cat._id}
                   href={`/shop?category=${encodeURIComponent(cat.name)}`}
-                  className="group flex flex-col items-center text-center w-[29vw] min-w-[100px] max-w-[130px] shrink-0 snap-start sm:w-auto sm:min-w-0 sm:max-w-none"
+                  className="group flex flex-col items-center text-center w-[104px] shrink-0 snap-start sm:w-auto"
                 >
                   <div className="w-full aspect-square rounded-2xl bg-white border border-slate-200/75 shadow-[0_2px_12px_rgba(15,23,42,0.04)] group-hover:shadow-md group-hover:border-indigo-200 group-hover:-translate-y-0.5 transition-all duration-200 p-2 sm:p-3 flex items-center justify-center overflow-hidden">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -463,7 +463,7 @@ export default function StorefrontHomePage() {
                         unitPrice: c.comboPrice,
                       })
                     }
-                    className="px-4 py-2.5 rounded-xl text-white text-xs font-semibold shrink-0 hover:opacity-90 cursor-pointer"
+                    className="w-full sm:w-auto px-4 py-2.5 rounded-xl text-white text-xs font-semibold shrink-0 hover:opacity-90 cursor-pointer"
                   >
                     Add Combo to Cart
                   </button>
@@ -479,9 +479,9 @@ export default function StorefrontHomePage() {
       case "just_for_you":
         if (!justForYou.length) return null;
         return (
-          <section key={sec._id} className="space-y-4">
+          <section key={sec._id} className="w-full space-y-4">
             <h2 className="text-lg font-bold text-slate-900">{sec.title || "Just For You"}</h2>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-4">
               {justForYou.map((p) => (
                 <ProductCard
                   key={p._id}
@@ -540,7 +540,7 @@ export default function StorefrontHomePage() {
 
   return (
     <StoreShell bootstrapData={data}>
-      <div className="max-w-[1320px] mx-auto px-3 sm:px-4 pt-3.5 sm:pt-5 space-y-7 sm:space-y-12">
+      <div className="w-full min-w-0 max-w-[1320px] mx-auto px-3 sm:px-4 pt-3.5 sm:pt-5 space-y-6 sm:space-y-12">
         {sections.length > 0 ? (
           sections.map((sec) => renderSection(sec))
         ) : (

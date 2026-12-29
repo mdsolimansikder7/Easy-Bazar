@@ -16,7 +16,7 @@ export default function PublicFaqsPage() {
 
   return (
     <StoreShell>
-      <div className="max-w-3xl mx-auto px-4 py-10 space-y-6">
+      <div className="w-full min-w-0 max-w-3xl mx-auto px-3 sm:px-4 py-6 sm:py-10 space-y-6">
         <div className="text-center space-y-1.5">
           <h1 className="text-2xl font-bold text-slate-900">Frequently Asked Questions</h1>
           <p className="text-xs text-slate-500">Everything you need to know about Easy Bazar</p>

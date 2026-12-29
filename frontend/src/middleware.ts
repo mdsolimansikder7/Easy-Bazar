@@ -1,8 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 
-// Legitimate search & social preview crawlers (SEO + WhatsApp/Facebook link cards)
+// Legitimate search, performance & social preview crawlers
 const ALLOWED_BOTS = [
   "googlebot",
+  "google-inspectiontool",
+  "storebot-google",
+  "chrome-lighthouse",
+  "lighthouse",
+  "pagespeed",
+  "gtmetrix",
   "bingbot",
   "applebot",
   "duckduckbot",

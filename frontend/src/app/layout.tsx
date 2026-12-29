@@ -19,6 +19,8 @@ const notoBengali = Noto_Sans_Bengali({
   display: "swap",
 });
 
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "Easy Bazar — Pure Organic Food & Daily Essentials",
   description: "Easy Bazar — খাঁটি ও নিরাপদ পণ্যের বিশ্বস্ত অনলাইন শপ",

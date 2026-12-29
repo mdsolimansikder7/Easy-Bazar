@@ -1,0 +1,5 @@
+Contact: mailto:support@easybazar.com
+Expires: 2027-12-31T23:59:59.000Z
+Preferred-Languages: en, bn
+Canonical: https://easybazar7.vercel.app/.well-known/security.txt
+Policy: https://easybazar7.vercel.app/page/privacy-policy

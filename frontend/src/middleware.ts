@@ -91,12 +91,50 @@ function forbidden() {
   );
 }
 
+function buildStrictCsp(nonce: string) {
+  return [
+    "default-src 'self'",
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' https://accounts.google.com`,
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com",
+    "img-src 'self' data: blob: https:",
+    "font-src 'self' data: https://fonts.gstatic.com",
+    "connect-src 'self' https://easybazar-backend.vercel.app https://*.vercel.app https://accounts.google.com https://oauth2.googleapis.com https://api.imgbb.com http://localhost:5000",
+    "frame-src 'self' https://accounts.google.com https://sandbox.sslcommerz.com https://securepay.sslcommerz.com https://sandbox.aamarpay.com https://secure.aamarpay.com",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self' https://sandbox.sslcommerz.com https://securepay.sslcommerz.com https://sandbox.aamarpay.com https://secure.aamarpay.com",
+    "frame-ancestors 'none'",
+    "upgrade-insecure-requests",
+  ].join("; ");
+}
+
+function nextWithStrictCsp(req: NextRequest) {
+  const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
+  const csp = buildStrictCsp(nonce);
+  const requestHeaders = new Headers(req.headers);
+  requestHeaders.set("x-nonce", nonce);
+  requestHeaders.set("Content-Security-Policy", csp);
+
+  const res = NextResponse.next({
+    request: { headers: requestHeaders },
+  });
+  res.headers.set("Content-Security-Policy", csp);
+  res.headers.set("Vary", "Origin");
+  res.headers.delete("Access-Control-Allow-Origin");
+  return res;
+}
+
 export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
+  // Always serve RFC 9116 security.txt with 200 OK
+  if (pathname === "/.well-known/security.txt") {
+    return NextResponse.next();
+  }
+
   // Never block payment gateway return redirects
   if (pathname.startsWith("/payment/")) {
-    return NextResponse.next();
+    return nextWithStrictCsp(req);
   }
 
   // 0. Block vulnerability scanner probes & path traversal at the Edge
@@ -122,7 +160,7 @@ export function middleware(req: NextRequest) {
 
   // 2. Allow verified search engine & social preview bots
   if (ALLOWED_BOTS.some((bot) => uaLower.includes(bot))) {
-    return NextResponse.next();
+    return nextWithStrictCsp(req);
   }
 
   // 3. Block missing/empty User-Agent or known scraper/cloner User-Agents
@@ -157,7 +195,7 @@ export function middleware(req: NextRequest) {
     }
   }
 
-  return NextResponse.next();
+  return nextWithStrictCsp(req);
 }
 
 export const config = {

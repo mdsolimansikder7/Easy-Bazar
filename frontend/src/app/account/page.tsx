@@ -365,9 +365,87 @@ export default function CustomerDashboardPage() {
             </Button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            {/* ==================== LEFT SIDEBAR ==================== */}
-            <aside className="lg:col-span-3 min-w-0 space-y-4">
+          <div className="space-y-4 lg:space-y-0 lg:grid lg:grid-cols-12 lg:gap-6 items-start">
+            {/* ==================== MOBILE COMPACT PROFILE + PILL TABS (< lg) ==================== */}
+            <div className="lg:hidden space-y-3">
+              {/* Compact Horizontal Profile Card */}
+              <div className="eb-card p-3.5 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="relative w-12 h-12 shrink-0">
+                    <div className="w-12 h-12 rounded-full overflow-hidden bg-indigo-600 text-white flex items-center justify-center text-base font-bold ring-2 ring-indigo-50">
+                      {customer.avatar ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={customer.avatar}
+                          alt={customer.name}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        initials
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => fileRef.current?.click()}
+                      aria-label="Change profile picture"
+                      className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-white border border-slate-200 shadow text-indigo-600 flex items-center justify-center cursor-pointer"
+                    >
+                      <Camera className="w-2.5 h-2.5" />
+                    </button>
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <h2 className="text-sm font-bold text-slate-900 truncate">{customer.name}</h2>
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                    </div>
+                    <p className="text-[11px] text-slate-500 truncate">
+                      {customer.email || customer.phone || "Verified Customer"}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleSignOut}
+                  aria-label="Sign out"
+                  className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-rose-50 text-rose-600 text-[11px] font-semibold cursor-pointer"
+                >
+                  <LogOut className="w-3.5 h-3.5" /> Sign Out
+                </button>
+              </div>
+
+              {/* Horizontal Scrollable Pill Tabs */}
+              <nav className="flex overflow-x-auto no-scrollbar gap-1.5 pb-0.5">
+                {[
+                  { key: "overview", label: "Overview", icon: LayoutDashboard },
+                  { key: "orders", label: `Orders (${stats.totalOrders})`, icon: Package },
+                  { key: "reviews", label: `Reviews (${myReviews.length})`, icon: Star },
+                  { key: "wishlist", label: `Wishlist (${wishlist.length})`, icon: Heart },
+                  { key: "profile", label: "Profile", icon: User },
+                ].map((item) => {
+                  const Icon = item.icon;
+                  const active = tab === item.key;
+                  return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      onClick={() => setTab(item.key as TabKey)}
+                      className={cn(
+                        "shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap",
+                        active
+                          ? "bg-indigo-600 text-white border-indigo-600 shadow-xs"
+                          : "bg-white text-slate-600 border-slate-200/80 hover:bg-slate-50"
+                      )}
+                    >
+                      <Icon className="w-3.5 h-3.5 shrink-0" />
+                      <span>{item.label}</span>
+                    </button>
+                  );
+                })}
+              </nav>
+            </div>
+
+            {/* ==================== DESKTOP LEFT SIDEBAR (lg+) ==================== */}
+            <aside className="hidden lg:block lg:col-span-3 min-w-0 space-y-4">
               <div className="eb-card p-5 text-center space-y-3">
                 <div className="relative w-20 h-20 mx-auto">
                   <div className="w-20 h-20 rounded-full overflow-hidden bg-indigo-600 text-white flex items-center justify-center text-xl font-bold ring-4 ring-indigo-50">
@@ -447,20 +525,20 @@ export default function CustomerDashboardPage() {
             </aside>
 
             {/* ==================== RIGHT MAIN CONTENT ==================== */}
-            <section className="lg:col-span-9 min-w-0 space-y-6">
+            <section className="lg:col-span-9 min-w-0 space-y-4 sm:space-y-6">
               {/* ---------- OVERVIEW TAB ---------- */}
               {tab === "overview" && (
                 <>
                   {/* Welcome Banner */}
-                  <div className="rounded-2xl bg-gradient-to-r from-[#0E1525] via-[#1B2542] to-indigo-700 text-white p-6 flex flex-wrap items-center justify-between gap-4 shadow-sm">
+                  <div className="rounded-2xl bg-gradient-to-r from-[#0E1525] via-[#1B2542] to-indigo-700 text-white p-4 sm:p-6 flex flex-wrap items-center justify-between gap-3 sm:gap-4 shadow-sm">
                     <div className="space-y-1">
-                      <p className="text-xs font-medium text-indigo-200">
+                      <p className="text-[11px] sm:text-xs font-medium text-indigo-200">
                         স্বাগতম, Easy Bazar Customer Dashboard
                       </p>
-                      <h1 className="text-xl sm:text-2xl font-bold tracking-tight">
+                      <h1 className="text-lg sm:text-2xl font-bold tracking-tight">
                         Hello, {customer.name.split(" ")[0]}!
                       </h1>
-                      <p className="text-xs text-slate-300">
+                      <p className="text-[11.5px] sm:text-xs text-slate-300">
                         এখান থেকে আপনার সব অর্ডার, ডেলিভারি স্ট্যাটাস, উইশলিস্ট এবং ঠিকানা ম্যানেজ করতে পারবেন।
                       </p>
                     </div>
@@ -483,7 +561,7 @@ export default function CustomerDashboardPage() {
                   </div>
 
                   {/* 4 KPI Stat Cards */}
-                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
                     {[
                       {
                         label: "Total Orders",
@@ -512,18 +590,18 @@ export default function CustomerDashboardPage() {
                     ].map((s) => {
                       const Icon = s.icon;
                       return (
-                        <div key={s.label} className="eb-card p-4 flex items-center gap-3.5">
+                        <div key={s.label} className="eb-card p-3 sm:p-4 flex items-center gap-2.5 sm:gap-3.5">
                           <div
                             className={cn(
-                              "w-11 h-11 rounded-xl flex items-center justify-center shrink-0",
+                              "w-9 h-9 sm:w-11 sm:h-11 rounded-xl flex items-center justify-center shrink-0",
                               s.color
                             )}
                           >
-                            <Icon className="w-5 h-5" />
+                            <Icon className="w-4 h-4 sm:w-5 sm:h-5" />
                           </div>
-                          <div>
-                            <div className="text-[11px] font-medium text-slate-500">{s.label}</div>
-                            <div className="text-lg font-bold text-slate-900">{s.value}</div>
+                          <div className="min-w-0">
+                            <div className="text-[10.5px] sm:text-[11px] font-medium text-slate-500 truncate">{s.label}</div>
+                            <div className="text-base sm:text-lg font-bold text-slate-900 truncate">{s.value}</div>
                           </div>
                         </div>
                       );
@@ -623,54 +701,91 @@ export default function CustomerDashboardPage() {
                         </Button>
                       </div>
                     ) : (
-                      <div className="overflow-x-auto">
-                        <table className="w-full text-left text-xs">
-                          <thead className="bg-slate-50/80 text-slate-500 uppercase text-[10px] tracking-wider">
-                            <tr>
-                              <th className="px-5 py-3">Order ID</th>
-                              <th className="px-5 py-3">Date</th>
-                              <th className="px-5 py-3">Items</th>
-                              <th className="px-5 py-3">Total</th>
-                              <th className="px-5 py-3">Status</th>
-                              <th className="px-5 py-3 text-right">Action</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-slate-100">
-                            {orders.slice(0, 5).map((o) => (
-                              <tr key={o._id} className="hover:bg-slate-50/60">
-                                <td className="px-5 py-3.5 font-bold text-indigo-700">
-                                  {o.orderNumber}
-                                </td>
-                                <td className="px-5 py-3.5 text-slate-500">
-                                  {formatDate(o.createdAt)}
-                                </td>
-                                <td className="px-5 py-3.5 text-slate-700">
+                      <>
+                        {/* Mobile Compact Order Cards */}
+                        <div className="sm:hidden divide-y divide-slate-100">
+                          {orders.slice(0, 5).map((o) => (
+                            <div key={o._id} className="p-3.5 space-y-2 text-xs">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-bold text-indigo-700">{o.orderNumber}</span>
+                                <Badge
+                                  variant="outline"
+                                  className={STATUS_STYLE[o.status] || "bg-slate-100 text-slate-600"}
+                                >
+                                  {o.status}
+                                </Badge>
+                              </div>
+                              <div className="flex items-center justify-between text-[11px] text-slate-500">
+                                <span>
+                                  {formatDate(o.createdAt)} •{" "}
                                   {(o.items || []).reduce((s: number, it: any) => s + (it.qty || 1), 0)} item(s)
-                                </td>
-                                <td className="px-5 py-3.5 font-bold text-slate-900">
+                                </span>
+                                <span className="font-bold text-slate-900 text-xs">
                                   {formatBDT(o.total)}
-                                </td>
-                                <td className="px-5 py-3.5">
-                                  <Badge
-                                    variant="outline"
-                                    className={STATUS_STYLE[o.status] || "bg-slate-100 text-slate-600"}
-                                  >
-                                    {o.status}
-                                  </Badge>
-                                </td>
-                                <td className="px-5 py-3.5 text-right">
-                                  <Link
-                                    href={`/track/order?id=${encodeURIComponent(o.orderNumber)}`}
-                                    className="text-indigo-600 font-semibold hover:underline"
-                                  >
-                                    Track →
-                                  </Link>
-                                </td>
+                                </span>
+                              </div>
+                              <div className="flex justify-end">
+                                <Link
+                                  href={`/track/order?id=${encodeURIComponent(o.orderNumber)}`}
+                                  className="text-indigo-600 font-semibold hover:underline"
+                                >
+                                  Track Order →
+                                </Link>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+
+                        {/* Desktop Table */}
+                        <div className="hidden sm:block overflow-x-auto">
+                          <table className="w-full text-left text-xs">
+                            <thead className="bg-slate-50/80 text-slate-500 uppercase text-[10px] tracking-wider">
+                              <tr>
+                                <th className="px-5 py-3">Order ID</th>
+                                <th className="px-5 py-3">Date</th>
+                                <th className="px-5 py-3">Items</th>
+                                <th className="px-5 py-3">Total</th>
+                                <th className="px-5 py-3">Status</th>
+                                <th className="px-5 py-3 text-right">Action</th>
                               </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100">
+                              {orders.slice(0, 5).map((o) => (
+                                <tr key={o._id} className="hover:bg-slate-50/60">
+                                  <td className="px-5 py-3.5 font-bold text-indigo-700">
+                                    {o.orderNumber}
+                                  </td>
+                                  <td className="px-5 py-3.5 text-slate-500">
+                                    {formatDate(o.createdAt)}
+                                  </td>
+                                  <td className="px-5 py-3.5 text-slate-700">
+                                    {(o.items || []).reduce((s: number, it: any) => s + (it.qty || 1), 0)} item(s)
+                                  </td>
+                                  <td className="px-5 py-3.5 font-bold text-slate-900">
+                                    {formatBDT(o.total)}
+                                  </td>
+                                  <td className="px-5 py-3.5">
+                                    <Badge
+                                      variant="outline"
+                                      className={STATUS_STYLE[o.status] || "bg-slate-100 text-slate-600"}
+                                    >
+                                      {o.status}
+                                    </Badge>
+                                  </td>
+                                  <td className="px-5 py-3.5 text-right">
+                                    <Link
+                                      href={`/track/order?id=${encodeURIComponent(o.orderNumber)}`}
+                                      className="text-indigo-600 font-semibold hover:underline"
+                                    >
+                                      Track →
+                                    </Link>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </>
                     )}
                   </div>
                 </>

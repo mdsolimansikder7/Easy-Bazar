@@ -140,6 +140,7 @@ export default function ProductDetailPage() {
                 <button
                   type="button"
                   onClick={() => toggleWishlist(product._id)}
+                  aria-label={isWished ? "Remove from wishlist" : "Add to wishlist"}
                   className={cn(
                     "shrink-0 inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full border text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer",
                     isWished
@@ -153,7 +154,8 @@ export default function ProductDetailPage() {
               </div>
               <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500">
                 <span className="inline-flex items-center gap-1 text-amber-500 font-semibold">
-                  <Star className="w-4 h-4 fill-amber-400" /> {avgRating} ({reviews.length} Reviews)
+                  <Star className="w-4 h-4 fill-amber-400" /> {avgRating} ({reviews.length}{" "}
+                  {reviews.length === 1 ? "Review" : "Reviews"})
                 </span>
                 {product.sku && <span>• SKU: {product.sku}</span>}
                 <span
@@ -221,6 +223,7 @@ export default function ProductDetailPage() {
                 <button
                   type="button"
                   onClick={() => setQty((q) => Math.max(1, q - 1))}
+                  aria-label="Decrease quantity"
                   className="w-9 h-10 flex items-center justify-center hover:bg-slate-50 cursor-pointer"
                 >
                   <Minus className="w-3.5 h-3.5" />
@@ -229,6 +232,7 @@ export default function ProductDetailPage() {
                 <button
                   type="button"
                   onClick={() => setQty((q) => q + 1)}
+                  aria-label="Increase quantity"
                   className="w-9 h-10 flex items-center justify-center hover:bg-slate-50 cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />

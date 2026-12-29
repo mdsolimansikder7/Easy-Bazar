@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Camera, Eye, Lock, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Camera, Eye, EyeOff, Lock, ShieldCheck } from "lucide-react";
 import { StoreShell } from "@/components/store/StoreShell";
 import { Button, Input, Label } from "@/components/kit";
 import { apiFetch, API_BASE, setStoredToken } from "@/lib/api";
@@ -28,6 +28,7 @@ export default function CustomerProfileLoginPage() {
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [avatar, setAvatar] = useState("");
   const [customer, setCustomer] = useState<CustomerProfile | null>(null);
   const [googleClientId, setGoogleClientId] = useState<string>(
@@ -257,7 +258,7 @@ export default function CustomerProfileLoginPage() {
 
   return (
     <StoreShell hideCategoryBar hideFooter>
-      <div className="flex-1 flex flex-col items-center justify-center px-4 py-3">
+      <div className="flex-1 flex flex-col items-center justify-start pt-5 pb-8 sm:justify-center sm:py-4 px-4">
         <div className="w-full max-w-[400px]">
           <Link
             href="/"
@@ -444,13 +445,24 @@ export default function CustomerProfileLoginPage() {
 
               <div className="space-y-1">
                 <Label>Password *</Label>
-                <Input
-                  required
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                />
+                <div className="relative">
+                  <Input
+                    required
+                    type={showPassword ? "text" : "password"}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="••••••••"
+                    className="pr-10"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
               </div>
               <Button type="submit" className="w-full h-9.5" disabled={submitting}>
                 {submitting

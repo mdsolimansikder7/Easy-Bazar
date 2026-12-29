@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   ChevronDown,
   ChevronRight,
@@ -45,6 +45,8 @@ export function StoreShell({
   hideFooter?: boolean;
 }) {
   const router = useRouter();
+  const pathname = usePathname() || "";
+  const isDistractionFreeMobile = pathname === "/checkout" || pathname === "/login";
   const {
     items,
     wishlist,
@@ -233,7 +235,22 @@ export function StoreShell({
   const cmsPages: any[] = store?.pages || [];
   const infoPages = cmsPages.filter((p) => (p.footerColumn || "").includes("1") || !p.footerColumn);
   const policyPages = cmsPages.filter((p) => (p.footerColumn || "").includes("4"));
-  const upsellProducts = (store?.products || []).slice(0, 4);
+  const cartIds = new Set(items.map((it) => it.productId));
+  const upsellProducts = (store?.products || [])
+    .filter((p: any) => !cartIds.has(p._id))
+    .slice(0, 4);
+  const liveSearchResults =
+    mobileSearchOpen && searchQuery.trim().length >= 2
+      ? (store?.products || [])
+          .filter((p: any) => {
+            const q = searchQuery.trim().toLowerCase();
+            return (
+              (p.name || "").toLowerCase().includes(q) ||
+              (p.categories || []).some((c: string) => c.toLowerCase().includes(q))
+            );
+          })
+          .slice(0, 5)
+      : [];
 
   useEffect(() => {
     if (store?.settings?.seo?.metaTitle) {
@@ -267,7 +284,7 @@ export function StoreShell({
   }
 
   return (
-    <div className="min-h-screen w-full max-w-full flex flex-col bg-[#F5F7FB] text-slate-900 pb-20 lg:pb-0 overflow-x-clip">
+    <div className="min-h-screen w-full max-w-full flex flex-col bg-[#F5F7FB] text-slate-900 overflow-x-clip">
       {/* ==================== DESKTOP & MOBILE HEADER ==================== */}
       <header className="sticky top-0 z-40 w-full bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-2xs">
         <div className="w-full max-w-[1320px] mx-auto px-3 sm:px-4 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-4">
@@ -454,11 +471,25 @@ export function StoreShell({
       </header>
 
       {/* ==================== MAIN PAGE CONTENT ==================== */}
-      <main className={cn("flex-1 w-full min-w-0", hideFooter && "flex flex-col")}>{children}</main>
+      <main
+        className={cn(
+          "flex-1 w-full min-w-0",
+          hideFooter && "flex flex-col",
+          hideFooter && !isDistractionFreeMobile && "pb-16 lg:pb-0"
+        )}
+      >
+        {children}
+      </main>
 
       {/* ==================== 4-COLUMN DYNAMIC STORE FOOTER ==================== */}
       {!hideFooter && (
-      <footer style={{ backgroundColor: headerColor }} className="w-full text-slate-300 mt-10 sm:mt-14 border-t border-white/10">
+      <footer
+        style={{ backgroundColor: headerColor }}
+        className={cn(
+          "w-full text-slate-300 mt-10 sm:mt-14 border-t border-white/10",
+          !isDistractionFreeMobile && "pb-16 lg:pb-0"
+        )}
+      >
         <div className="max-w-[1320px] mx-auto px-4 py-8 sm:py-12 grid grid-cols-2 lg:grid-cols-5 gap-6 sm:gap-8">
           {/* Brand & Contact */}
           <div className="col-span-2 lg:col-span-2 space-y-2.5 sm:space-y-3">
@@ -553,24 +584,27 @@ export function StoreShell({
       </footer>
       )}
 
-      {/* ==================== STICKY RIGHT-EDGE MINI CART TAB ==================== */}
+      {/* ==================== STICKY RIGHT-EDGE MINI CART TAB (Desktop Only) ==================== */}
       <button
         type="button"
         onClick={() => setDrawerOpen(true)}
         style={{ backgroundColor: primaryColor }}
-        className="flex fixed right-0 top-1/2 -translate-y-1/2 z-30 flex-col items-center hover:opacity-95 text-white rounded-l-xl sm:rounded-l-2xl shadow-lg shadow-indigo-600/25 overflow-hidden transition-opacity cursor-pointer"
+        className="hidden lg:flex fixed right-0 top-1/2 -translate-y-1/2 z-30 flex-col items-center hover:opacity-95 text-white rounded-l-2xl shadow-lg shadow-indigo-600/25 overflow-hidden transition-opacity cursor-pointer"
       >
-        <div className="px-2 py-1.5 sm:px-3 sm:py-2 flex flex-col items-center gap-0.5">
-          <ShoppingBag className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-          <span className="text-[9.5px] sm:text-[11px] font-bold whitespace-nowrap">{totalItems} Items</span>
+        <div className="px-3 py-2 flex flex-col items-center gap-0.5">
+          <ShoppingBag className="w-4 h-4" />
+          <span className="text-[11px] font-bold whitespace-nowrap">
+            {totalItems} {totalItems === 1 ? "Item" : "Items"}
+          </span>
         </div>
-        <div className="w-full px-2 py-1 sm:px-3 sm:py-1.5 bg-[#0E1525] text-[9.5px] sm:text-[11px] font-bold text-indigo-200 whitespace-nowrap text-center">
+        <div className="w-full px-3 py-1.5 bg-[#0E1525] text-[11px] font-bold text-indigo-200 whitespace-nowrap text-center">
           {formatBDT(subtotal)}
         </div>
       </button>
 
       {/* ==================== FLOATING LIVE CHAT WIDGET ==================== */}
-      <div className="fixed bottom-[70px] lg:bottom-5 right-3 sm:right-4 z-40">
+      {!isDistractionFreeMobile && (
+      <div className="fixed bottom-[66px] lg:bottom-5 right-3 sm:right-4 z-40">
         {chatOpen ? (
           <div className="w-[calc(100vw-2rem)] max-w-[360px] rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden flex flex-col">
             {/* Branded Chat Header */}
@@ -680,17 +714,19 @@ export function StoreShell({
             type="button"
             onClick={() => setChatOpen(true)}
             style={{ backgroundColor: primaryColor }}
-            className="w-12 h-12 rounded-full text-white shadow-lg shadow-indigo-600/30 flex items-center justify-center transition-transform hover:scale-105 cursor-pointer"
+            className="w-11 h-11 sm:w-12 sm:h-12 rounded-full text-white shadow-lg shadow-indigo-600/30 flex items-center justify-center transition-transform hover:scale-105 cursor-pointer"
             title="Chat with us"
+            aria-label="Chat with us"
           >
             <MessageCircle className="w-5 h-5" />
           </button>
         )}
       </div>
+      )}
 
       {/* ==================== SLIDE-OVER CART DRAWER ==================== */}
       {drawerOpen && (
-        <div className="fixed inset-0 z-50 flex justify-end">
+        <div className="fixed inset-0 z-[70] flex justify-end">
           <div
             className="fixed inset-0 bg-slate-900/40 backdrop-blur-[2px]"
             onClick={() => setDrawerOpen(false)}
@@ -703,6 +739,7 @@ export function StoreShell({
               <button
                 type="button"
                 onClick={() => setDrawerOpen(false)}
+                aria-label="Close cart"
                 className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer"
               >
                 <X className="w-4 h-4" />
@@ -750,6 +787,7 @@ export function StoreShell({
                         <button
                           type="button"
                           onClick={() => removeItem(it.productId, it.variant)}
+                          aria-label={`Remove ${it.name}`}
                           className="text-slate-400 hover:text-rose-600 cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -763,6 +801,7 @@ export function StoreShell({
                           <button
                             type="button"
                             onClick={() => updateQty(it.productId, it.variant, -1)}
+                            aria-label="Decrease quantity"
                             className="w-6 h-6 rounded-md border border-slate-200 flex items-center justify-center hover:bg-slate-50 cursor-pointer"
                           >
                             <Minus className="w-3 h-3" />
@@ -771,6 +810,7 @@ export function StoreShell({
                           <button
                             type="button"
                             onClick={() => updateQty(it.productId, it.variant, 1)}
+                            aria-label="Increase quantity"
                             className="w-6 h-6 rounded-md border border-slate-200 flex items-center justify-center hover:bg-slate-50 cursor-pointer"
                           >
                             <Plus className="w-3 h-3" />
@@ -849,7 +889,7 @@ export function StoreShell({
 
       {/* ==================== MOBILE SLIDE-OUT DRAWER ==================== */}
       {mobileDrawer && (
-        <div className="fixed inset-0 z-50 flex lg:hidden">
+        <div className="fixed inset-0 z-[70] flex lg:hidden">
           <div
             className="fixed inset-0 bg-slate-900/50 backdrop-blur-[2px]"
             onClick={() => setMobileDrawer(false)}
@@ -979,8 +1019,8 @@ export function StoreShell({
 
       {/* ==================== MOBILE SEARCH MODAL ==================== */}
       {mobileSearchOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden flex flex-col bg-slate-900/50 backdrop-blur-[2px]">
-          <div className="bg-white p-4 rounded-b-2xl shadow-xl space-y-4">
+        <div className="fixed inset-0 z-[70] lg:hidden flex flex-col bg-slate-900/50 backdrop-blur-[2px]">
+          <div className="bg-white p-4 rounded-b-2xl shadow-xl space-y-3.5 max-h-[80vh] overflow-y-auto">
             <div className="flex items-center justify-between">
               <span className="text-sm font-bold text-slate-900">Search Products</span>
               <button
@@ -994,7 +1034,7 @@ export function StoreShell({
             </div>
             <form onSubmit={handleSearch} className="relative">
               <input
-                type="text"
+                type="search"
                 autoFocus
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
@@ -1010,6 +1050,39 @@ export function StoreShell({
                 <Search className="w-4 h-4" />
               </button>
             </form>
+            {liveSearchResults.length > 0 && (
+              <div className="space-y-1.5 border-t border-slate-100 pt-2.5">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  Instant Results
+                </div>
+                <div className="divide-y divide-slate-100">
+                  {liveSearchResults.map((p: any) => (
+                    <Link
+                      key={p._id}
+                      href={`/products/${p.slug}`}
+                      onClick={() => setMobileSearchOpen(false)}
+                      className="flex items-center gap-3 py-2 hover:bg-slate-50 rounded-lg px-1"
+                    >
+                      <div className="w-10 h-10 rounded-lg bg-slate-100 overflow-hidden shrink-0 flex items-center justify-center">
+                        {p.images?.[0] ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={p.images[0]} alt={p.name} className="w-full h-full object-cover" />
+                        ) : (
+                          <Package className="w-4 h-4 text-slate-300" />
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-xs font-semibold text-slate-900 truncate">{p.name}</div>
+                        <div className="text-xs font-bold text-indigo-600">
+                          {formatBDT(p.salePrice || p.regularPrice)}
+                        </div>
+                      </div>
+                      <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
             {headerCategories.length > 0 && (
               <div className="space-y-2">
                 <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
@@ -1090,6 +1163,7 @@ export function StoreShell({
       )}
 
       {/* ==================== FIXED MOBILE BOTTOM NAV ==================== */}
+      {!isDistractionFreeMobile && (
       <nav
         style={{ backgroundColor: primaryColor }}
         className="lg:hidden fixed bottom-0 inset-x-0 h-14 text-white z-40 grid grid-cols-5 shadow-[0_-4px_16px_rgba(15,23,42,0.12)]"
@@ -1138,6 +1212,7 @@ export function StoreShell({
           <span>ACCOUNT</span>
         </Link>
       </nav>
+      )}
     </div>
   );
 }

@@ -2,7 +2,7 @@
 
 import React, { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { ChevronRight, Filter, LayoutGrid, List } from "lucide-react";
+import { ChevronRight, Filter, LayoutGrid, List, X } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { getCachedBootstrapSync, getStoreBootstrap } from "@/lib/storeCache";
 import { StoreShell } from "@/components/store/StoreShell";
@@ -107,7 +107,8 @@ function ShopContent() {
             <select
               value={sort}
               onChange={(e) => setSort(e.target.value)}
-              className="flex-1 sm:flex-none h-9 rounded-xl border border-slate-200 px-2.5 sm:px-3 text-xs bg-white focus:outline-none focus:border-indigo-500"
+              aria-label="Sort products"
+              className="flex-1 sm:flex-none h-9 rounded-xl border border-slate-200 px-2.5 sm:px-3 py-0 leading-normal text-xs bg-white focus:outline-none focus:border-indigo-500"
             >
               <option value="default">Sort: Default</option>
               <option value="popular">Sort: Best Selling</option>
@@ -117,7 +118,8 @@ function ShopContent() {
             <select
               value={perPage}
               onChange={(e) => setPerPage(Number(e.target.value))}
-              className="h-9 rounded-xl border border-slate-200 px-3 text-xs bg-white focus:outline-none focus:border-indigo-500"
+              aria-label="Products per page"
+              className="hidden sm:block h-9 rounded-xl border border-slate-200 px-3 py-0 leading-normal text-xs bg-white focus:outline-none focus:border-indigo-500"
             >
               <option value={16}>Show: 16</option>
               <option value={24}>Show: 24</option>
@@ -127,6 +129,7 @@ function ShopContent() {
               <button
                 type="button"
                 onClick={() => setView("grid")}
+                aria-label="Grid view"
                 className={cn(
                   "p-1.5 rounded-lg cursor-pointer transition-colors",
                   view === "grid" ? "bg-indigo-600 text-white" : "text-slate-400 hover:text-slate-700"
@@ -137,6 +140,7 @@ function ShopContent() {
               <button
                 type="button"
                 onClick={() => setView("list")}
+                aria-label="List view"
                 className={cn(
                   "p-1.5 rounded-lg cursor-pointer transition-colors",
                   view === "list" ? "bg-indigo-600 text-white" : "text-slate-400 hover:text-slate-700"
@@ -150,24 +154,44 @@ function ShopContent() {
 
         {/* Filter Sidebar + Product Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-start">
-          {/* Left Filter Sidebar (collapsible on mobile, sticky on desktop) */}
+          {/* Mobile Backdrop for Filter Drawer */}
+          {mobileFiltersOpen && (
+            <div
+              className="fixed inset-0 z-[65] bg-slate-900/50 backdrop-blur-[2px] lg:hidden"
+              onClick={() => setMobileFiltersOpen(false)}
+            />
+          )}
+
+          {/* Left Filter Sidebar (Slide-over drawer on mobile, sticky card on desktop) */}
           <aside
             className={cn(
-              "lg:col-span-3 eb-card p-4 space-y-5 lg:sticky lg:top-28",
-              mobileFiltersOpen ? "block" : "hidden lg:block"
+              "lg:col-span-3 lg:sticky lg:top-28",
+              mobileFiltersOpen
+                ? "fixed inset-y-0 left-0 z-[70] w-[82%] max-w-[310px] bg-white shadow-2xl p-4 overflow-y-auto space-y-5 lg:static lg:w-auto lg:max-w-none lg:z-auto lg:shadow-none lg:eb-card"
+                : "hidden lg:block eb-card p-4 space-y-5"
             )}
           >
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <span className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
                 <Filter className="w-3.5 h-3.5 text-indigo-600" /> Filters
               </span>
-              <button
-                type="button"
-                onClick={clearAll}
-                className="text-xs font-semibold text-indigo-600 hover:underline cursor-pointer"
-              >
-                Clear all
-              </button>
+              <div className="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={clearAll}
+                  className="text-xs font-semibold text-indigo-600 hover:underline cursor-pointer"
+                >
+                  Clear all
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMobileFiltersOpen(false)}
+                  aria-label="Close filters"
+                  className="lg:hidden w-7 h-7 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
             </div>
 
             {/* Categories */}
@@ -308,11 +332,19 @@ function ShopContent() {
             </div>
 
             {/* Availability */}
-            <div className="pt-3 border-t border-slate-100 px-2">
+            <div className="pt-3 border-t border-slate-100 px-2 space-y-3">
               <label className="flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
                 <Checkbox checked={inStock} onCheckedChange={(v) => setInStock(!!v)} />
                 In Stock Only
               </label>
+              <Button
+                type="button"
+                size="sm"
+                className="w-full lg:hidden"
+                onClick={() => setMobileFiltersOpen(false)}
+              >
+                Show {products.length} Results
+              </Button>
             </div>
           </aside>
 

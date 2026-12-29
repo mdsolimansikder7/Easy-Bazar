@@ -292,7 +292,7 @@ export default function CheckoutPage() {
     <StoreShell bootstrapData={bootstrap}>
       <form
         onSubmit={placeOrder}
-        className="w-full min-w-0 max-w-[1200px] mx-auto px-3 sm:px-4 py-5 sm:py-8 grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start"
+        className="w-full min-w-0 max-w-[1200px] mx-auto px-3 sm:px-4 pt-5 pb-10 sm:py-8 grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start"
       >
         {/* Left Column: Steps 1, 2, 3 */}
         <div className="lg:col-span-7 min-w-0 space-y-4 sm:space-y-5">
@@ -325,12 +325,12 @@ export default function CheckoutPage() {
                 />
               </div>
               <div className="sm:col-span-2 space-y-1">
-                <Label>Email address (for Order Confirmation &amp; Invoice)</Label>
+                <Label>Email address (for Invoice)</Label>
                 <Input
                   type="email"
                   value={customerEmail}
                   onChange={(e) => setCustomerEmail(e.target.value)}
-                  placeholder="you@gmail.com (অর্ডার কনফার্মেশন ও ইনভয়েস পাঠানোর জন্য)"
+                  placeholder="you@gmail.com"
                 />
               </div>
               <div className="sm:col-span-2 space-y-1">
@@ -574,7 +574,8 @@ export default function CheckoutPage() {
                       <button
                         type="button"
                         onClick={() => updateQty(it.productId, it.variant, -1)}
-                        className="w-5 h-5 rounded border border-slate-200 flex items-center justify-center"
+                        aria-label="Decrease quantity"
+                        className="w-6 h-6 rounded border border-slate-200 flex items-center justify-center"
                       >
                         <Minus className="w-3 h-3" />
                       </button>
@@ -582,7 +583,8 @@ export default function CheckoutPage() {
                       <button
                         type="button"
                         onClick={() => updateQty(it.productId, it.variant, 1)}
-                        className="w-5 h-5 rounded border border-slate-200 flex items-center justify-center"
+                        aria-label="Increase quantity"
+                        className="w-6 h-6 rounded border border-slate-200 flex items-center justify-center"
                       >
                         <Plus className="w-3 h-3" />
                       </button>
@@ -595,6 +597,7 @@ export default function CheckoutPage() {
                     <button
                       type="button"
                       onClick={() => removeItem(it.productId, it.variant)}
+                      aria-label={`Remove ${it.name}`}
                       className="text-slate-400 hover:text-rose-600 mt-1 cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -611,7 +614,7 @@ export default function CheckoutPage() {
               <Input
                 value={couponInput}
                 onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
-                placeholder="ENTER COUPON CODE (e.g. EASY10)"
+                placeholder="Coupon code (e.g. EASY10)"
                 className="text-xs uppercase"
               />
               <Button type="button" variant="outline" onClick={applyCoupon}>

@@ -319,7 +319,7 @@ export default function StorefrontHomePage() {
                 type="button"
                 onClick={() => scrollCategories(-1)}
                 aria-label="Scroll categories left"
-                className="sm:hidden absolute -left-1 top-[38%] -translate-y-1/2 z-10 w-7 h-7 rounded-full bg-white/95 border border-slate-200 shadow-md text-slate-700 flex items-center justify-center cursor-pointer"
+                className="sm:hidden absolute left-1 top-[38%] -translate-y-1/2 z-10 w-7 h-7 rounded-full bg-white/95 border border-slate-200 shadow-md text-slate-700 flex items-center justify-center cursor-pointer"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
@@ -351,7 +351,7 @@ export default function StorefrontHomePage() {
                 type="button"
                 onClick={() => scrollCategories(1)}
                 aria-label="Scroll categories right"
-                className="sm:hidden absolute -right-1 top-[38%] -translate-y-1/2 z-10 w-7 h-7 rounded-full bg-white/95 border border-slate-200 shadow-md text-slate-700 flex items-center justify-center cursor-pointer"
+                className="sm:hidden absolute right-1 top-[38%] -translate-y-1/2 z-10 w-7 h-7 rounded-full bg-white/95 border border-slate-200 shadow-md text-slate-700 flex items-center justify-center cursor-pointer"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
@@ -402,7 +402,7 @@ export default function StorefrontHomePage() {
             <div className="flex items-end justify-between gap-2">
               <div>
                 <h2 className="text-base sm:text-lg font-bold text-slate-900">
-                  {sec.title || "Our Brands"}
+                  {!sec.title || sec.title === "Brand Slider" ? "Our Brands" : sec.title}
                 </h2>
                 <div className="w-10 h-0.5 rounded-full mt-1" style={{ backgroundColor: primaryColor }} />
               </div>

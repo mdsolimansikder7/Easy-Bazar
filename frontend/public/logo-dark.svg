@@ -16,6 +16,6 @@
     <path d="M19.1 18.8V16.9C19.1 14.2 21.3 12 24 12C25.6 12 27.1 12.8 28 14.1" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round"/>
     <path d="M19.9 26.6C21 28.6 22.5 29.6 24 29.6C25.5 29.6 27 28.6 28.1 26.6" stroke="#4F46E5" stroke-width="2.5" stroke-linecap="round"/>
   </g>
-  <text x="61" y="27" font-family="'Plus Jakarta Sans', system-ui, -apple-system, sans-serif" font-size="21" font-weight="800" letter-spacing="-0.4" fill="#FFFFFF">Easy <tspan fill="#818CF8">Bazar</tspan></text>
-  <text x="62" y="42" font-family="'Hind Siliguri', system-ui, sans-serif" font-size="11.5" font-weight="500" fill="#94A3B8">খাঁটি ও নিরাপদ পণ্যের বাজার</text>
+  <text x="61" y="27" font-family="'Plus Jakarta Sans', system-ui, -apple-system, sans-serif" font-size="21" font-weight="800" letter-spacing="-0.4" fill="#FFFFFF">Easy <tspan fill="#A5B4FC">Bazar</tspan></text>
+  <text x="62" y="42" font-family="'Hind Siliguri', system-ui, sans-serif" font-size="11.5" font-weight="500" fill="#CBD5E1">খাঁটি ও নিরাপদ পণ্যের বাজার</text>
 </svg>

@@ -216,9 +216,9 @@ export function ProductCard({
           onClick={isBuyNowPrimary ? handleBuyNow : handleAdd}
           disabled={product.stock <= 0}
           style={isBuyNowPrimary && product.stock > 0 ? { backgroundColor: accent, color: "#fff", borderColor: accent } : undefined}
-          className="w-full h-8 sm:h-9 rounded-xl border border-indigo-200 bg-white text-indigo-700 hover:bg-indigo-600 hover:text-white hover:border-indigo-600 text-[11px] sm:text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
+          className="w-full h-8 sm:h-9 px-1.5 rounded-xl border border-indigo-200 bg-white text-indigo-700 hover:bg-indigo-600 hover:text-white hover:border-indigo-600 text-[10.5px] min-[375px]:text-[11px] sm:text-xs font-semibold inline-flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap transition-all cursor-pointer disabled:opacity-50"
         >
-          <ShoppingCart className="w-3.5 h-3.5" />
+          <ShoppingCart className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
           {product.stock <= 0 ? "Out of Stock" : isBuyNowPrimary ? buyLabel : addLabel}
         </button>
       </div>

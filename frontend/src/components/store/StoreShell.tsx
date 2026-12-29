@@ -1166,7 +1166,7 @@ export function StoreShell({
       {!isDistractionFreeMobile && (
       <nav
         style={{ backgroundColor: primaryColor }}
-        className="lg:hidden fixed bottom-0 inset-x-0 h-14 text-white z-40 grid grid-cols-5 shadow-[0_-4px_16px_rgba(15,23,42,0.12)]"
+        className="lg:hidden fixed bottom-0 inset-x-0 min-h-14 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] text-white z-40 grid grid-cols-5 shadow-[0_-4px_16px_rgba(15,23,42,0.12)]"
       >
         <Link
           href="/"

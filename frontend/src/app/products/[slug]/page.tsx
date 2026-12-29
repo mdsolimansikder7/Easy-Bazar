@@ -28,6 +28,7 @@ export default function ProductDetailPage() {
 
   const [data, setData] = useState<any>(null);
   const [selectedVariant, setSelectedVariant] = useState<any>(null);
+  const [activeImg, setActiveImg] = useState(0);
   const [qty, setQty] = useState(1);
   const [reviewForm, setReviewForm] = useState({ reviewerName: "", rating: 5, reviewText: "" });
 
@@ -55,6 +56,8 @@ export default function ProductDetailPage() {
   }
 
   const { product, reviews = [], related = [] } = data;
+  const images: string[] = Array.isArray(product.images) ? product.images.filter(Boolean) : [];
+  const mainImg = images[activeImg] || images[0] || "";
   const sellPrice = selectedVariant?.price || product.salePrice || product.regularPrice || 0;
   const hasDiscount = product.regularPrice > sellPrice;
   const discountPct = hasDiscount
@@ -101,58 +104,102 @@ export default function ProductDetailPage() {
 
   return (
     <StoreShell>
-      <div className="w-full min-w-0 max-w-[1320px] mx-auto px-3 sm:px-4 py-3.5 sm:py-6 space-y-5 sm:space-y-10">
+      <div className="w-full min-w-0 max-w-[1320px] mx-auto px-2.5 sm:px-4 py-2 sm:py-6 space-y-4 sm:space-y-10">
         {/* Compact Breadcrumb */}
-        <nav className="flex items-center gap-1.5 text-[11px] sm:text-xs text-slate-500">
+        <nav className="flex items-center gap-1.5 text-[11px] sm:text-xs text-slate-500 px-0.5">
           <Link href="/" className="hover:text-indigo-600">Home</Link>
-          <span>/</span>
+          <span>&gt;</span>
           <Link href="/shop" className="hover:text-indigo-600">Products</Link>
-          <span>/</span>
-          <span className="text-slate-800 font-medium truncate">{product.name}</span>
+          <span className="hidden sm:inline">&gt;</span>
+          <span className="hidden sm:inline text-slate-800 font-medium truncate">{product.name}</span>
         </nav>
 
-        {/* Main 2-Column Product Card */}
-        <div className="eb-card p-4 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-8">
-          {/* Left Image */}
-          <div className="lg:col-span-5 relative aspect-square rounded-2xl bg-slate-50 border border-slate-100 overflow-hidden flex items-center justify-center">
-            {discountPct > 0 && (
-              <span className="absolute top-4 left-4 px-3 py-1 rounded-full bg-rose-600 text-white text-xs font-bold shadow">
-                Save {discountPct}%
-              </span>
+        {/* Main 2-Column Product Card — Compact above-the-fold layout on mobile */}
+        <div className="eb-card p-3 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-8">
+          {/* Left Image Gallery (with thumbnail strip when multiple images exist) */}
+          <div className="lg:col-span-5 flex gap-2">
+            {images.length > 1 && (
+              <div className="flex flex-col gap-1.5 w-12 sm:w-16 shrink-0">
+                {images.slice(0, 4).map((src, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => setActiveImg(idx)}
+                    aria-label={`View image ${idx + 1}`}
+                    className={cn(
+                      "w-12 h-12 sm:w-16 sm:h-16 rounded-lg overflow-hidden border bg-slate-50 cursor-pointer transition-all",
+                      activeImg === idx
+                        ? "border-indigo-600 ring-1 ring-indigo-600"
+                        : "border-slate-200 hover:border-slate-300"
+                    )}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={src} alt={`${product.name} ${idx + 1}`} className="w-full h-full object-cover" />
+                  </button>
+                ))}
+              </div>
             )}
-            {product.images?.[0] ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={product.images[0]}
-                alt={product.name}
-                className="w-full h-full object-cover"
-              />
-            ) : (
-              <Package className="w-16 h-16 text-slate-300" />
-            )}
+            <div className="relative flex-1 h-[clamp(195px,33svh,290px)] sm:h-auto sm:aspect-square rounded-xl sm:rounded-2xl bg-slate-50 border border-slate-100 overflow-hidden flex items-center justify-center">
+              {discountPct > 0 && (
+                <span className="absolute top-2.5 right-2.5 sm:top-4 sm:left-4 sm:right-auto px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full bg-rose-600 text-white text-[10.5px] sm:text-xs font-bold shadow">
+                  Save {discountPct}%
+                </span>
+              )}
+              {mainImg ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={mainImg}
+                  alt={product.name}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <Package className="w-14 h-14 sm:w-16 sm:h-16 text-slate-300" />
+              )}
+            </div>
           </div>
 
           {/* Right Product Info */}
-          <div className="lg:col-span-7 space-y-5">
-            <div className="space-y-2">
-              <div className="flex items-start justify-between gap-3">
-                <h1 className="text-xl sm:text-2xl font-bold text-slate-900">{product.name}</h1>
+          <div className="lg:col-span-7 space-y-2.5 sm:space-y-5">
+            <div className="space-y-1 sm:space-y-2">
+              <div className="flex items-start justify-between gap-2">
+                <h1 className="text-[15.5px] sm:text-2xl font-bold text-slate-900 leading-snug">
+                  {product.name}
+                </h1>
                 <button
                   type="button"
                   onClick={() => toggleWishlist(product._id)}
                   aria-label={isWished ? "Remove from wishlist" : "Add to wishlist"}
                   className={cn(
-                    "shrink-0 inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full border text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer",
+                    "shrink-0 inline-flex items-center gap-1.5 px-2 sm:px-3 py-1 sm:py-1.5 rounded-full border text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer",
                     isWished
                       ? "bg-rose-50 border-rose-200 text-rose-600"
                       : "bg-white border-slate-200 text-slate-600 hover:border-rose-200 hover:text-rose-600"
                   )}
                 >
-                  <Heart className={cn("w-4 h-4", isWished && "fill-rose-500 text-rose-600")} />
+                  <Heart className={cn("w-3.5 h-3.5 sm:w-4 sm:h-4", isWished && "fill-rose-500 text-rose-600")} />
                   <span className="hidden sm:inline">{isWished ? "Saved" : "Add to Wishlist"}</span>
                 </button>
               </div>
-              <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500">
+
+              {/* Price Row directly under title on mobile */}
+              <div className="flex flex-wrap items-center gap-2 sm:gap-3 pt-0.5">
+                <span className="text-lg sm:text-3xl font-bold text-indigo-600">
+                  {formatBDT(sellPrice)}
+                </span>
+                {hasDiscount && (
+                  <>
+                    <span className="text-xs sm:text-base line-through text-slate-400">
+                      {formatBDT(product.regularPrice)}
+                    </span>
+                    <span className="px-2 py-0.5 rounded bg-emerald-600 text-white text-[10px] sm:text-xs font-bold">
+                      Save {discountPct}%
+                    </span>
+                  </>
+                )}
+              </div>
+
+              {/* Compact meta strip (desktop full, mobile ultra-slim) */}
+              <div className="hidden sm:flex flex-wrap items-center gap-3 text-xs text-slate-500 pt-1">
                 <span className="inline-flex items-center gap-1 text-amber-500 font-semibold">
                   <Star className="w-4 h-4 fill-amber-400" /> {avgRating} ({reviews.length}{" "}
                   {reviews.length === 1 ? "Review" : "Reviews"})
@@ -169,41 +216,27 @@ export default function ProductDetailPage() {
               </div>
             </div>
 
-            <div className="flex flex-wrap items-baseline gap-2 sm:gap-3">
-              <span className="text-2xl sm:text-3xl font-bold text-indigo-600">{formatBDT(sellPrice)}</span>
-              {hasDiscount && (
-                <>
-                  <span className="text-sm sm:text-base line-through text-slate-400">
-                    {formatBDT(product.regularPrice)}
-                  </span>
-                  <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold">
-                    Save {discountPct}%
-                  </span>
-                </>
-              )}
-            </div>
-
             {product.shortDescription && (
-              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70 text-xs text-slate-700 leading-relaxed">
+              <div className="hidden sm:block p-3.5 rounded-xl bg-slate-50 border border-slate-200/70 text-xs text-slate-700 leading-relaxed">
                 {product.shortDescription}
               </div>
             )}
 
             {/* Variant Selector */}
             {product.variations?.[0]?.options?.length > 0 && (
-              <div className="space-y-2">
-                <div className="text-xs font-bold text-slate-800">
+              <div className="space-y-1.5 sm:space-y-2">
+                <div className="text-[11px] sm:text-xs font-bold text-slate-800">
                   {product.variations[0].groupName}:{" "}
                   <span className="text-indigo-600">{selectedVariant?.name}</span>
                 </div>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-1.5 sm:gap-2">
                   {product.variations[0].options.map((opt: any) => (
                     <button
                       key={opt.name}
                       type="button"
                       onClick={() => setSelectedVariant(opt)}
                       className={cn(
-                        "px-4 py-2 rounded-xl text-xs font-semibold border transition-all cursor-pointer",
+                        "px-3 py-1.5 sm:px-4 sm:py-2 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-semibold border transition-all cursor-pointer",
                         selectedVariant?.name === opt.name
                           ? "bg-indigo-600 text-white border-indigo-600 shadow-xs"
                           : "bg-white text-slate-700 border-slate-200 hover:border-indigo-300"
@@ -217,42 +250,52 @@ export default function ProductDetailPage() {
             )}
 
             {/* Quantity Stepper */}
-            <div className="flex items-center gap-3 pt-1">
-              <span className="text-xs font-bold text-slate-700">Quantity:</span>
-              <div className="inline-flex items-center rounded-xl border border-slate-200 bg-white">
-                <button
-                  type="button"
-                  onClick={() => setQty((q) => Math.max(1, q - 1))}
-                  aria-label="Decrease quantity"
-                  className="w-9 h-10 flex items-center justify-center hover:bg-slate-50 cursor-pointer"
-                >
-                  <Minus className="w-3.5 h-3.5" />
-                </button>
-                <span className="w-10 text-center text-sm font-bold">{qty}</span>
-                <button
-                  type="button"
-                  onClick={() => setQty((q) => q + 1)}
-                  aria-label="Increase quantity"
-                  className="w-9 h-10 flex items-center justify-center hover:bg-slate-50 cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                </button>
+            <div className="flex items-center justify-between sm:justify-start gap-3 pt-0.5">
+              <div className="flex items-center gap-2.5">
+                <span className="text-xs font-bold text-slate-700">Quantity:</span>
+                <div className="inline-flex items-center rounded-lg sm:rounded-xl border border-slate-200 bg-white">
+                  <button
+                    type="button"
+                    onClick={() => setQty((q) => Math.max(1, q - 1))}
+                    aria-label="Decrease quantity"
+                    className="w-8 h-8 sm:w-9 sm:h-10 flex items-center justify-center hover:bg-slate-50 cursor-pointer"
+                  >
+                    <Minus className="w-3.5 h-3.5" />
+                  </button>
+                  <span className="w-8 sm:w-10 text-center text-xs sm:text-sm font-bold">{qty}</span>
+                  <button
+                    type="button"
+                    onClick={() => setQty((q) => q + 1)}
+                    aria-label="Increase quantity"
+                    className="w-8 h-8 sm:w-9 sm:h-10 flex items-center justify-center hover:bg-slate-50 cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               </div>
+              <span
+                className={cn(
+                  "sm:hidden text-[11px] font-semibold",
+                  product.stock > 0 ? "text-emerald-600" : "text-rose-600"
+                )}
+              >
+                {product.stock > 0 ? `In Stock (${product.stock})` : "Out of Stock"}
+              </span>
             </div>
 
-            {/* 2x2 Action Button Grid on Mobile (ADD TO CART | BUY NOW / WhatsApp | Call) */}
-            <div className="grid grid-cols-2 gap-2.5">
+            {/* 2x2 Action Button Grid — Scales cleanly across all phones (320px to 430px+) */}
+            <div className="grid grid-cols-2 gap-1.5 min-[375px]:gap-2 sm:gap-2.5 pt-0.5">
               <Button
                 size="lg"
-                className="h-11 text-xs sm:text-sm"
+                className="h-9.5 sm:h-11 text-[10.5px] min-[375px]:text-[11.5px] sm:text-sm px-1.5 min-[375px]:px-2 sm:px-4"
                 disabled={product.stock <= 0}
                 onClick={handleAddToCart}
               >
-                <ShoppingCart className="w-4 h-4" /> ADD TO CART
+                <ShoppingCart className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" /> ADD TO CART
               </Button>
               <Button
                 size="lg"
-                className="h-11 text-xs sm:text-sm bg-[#0E1525] hover:bg-slate-800 text-white"
+                className="h-9.5 sm:h-11 text-[10.5px] min-[375px]:text-[11.5px] sm:text-sm px-1.5 min-[375px]:px-2 sm:px-4 bg-[#0E1525] hover:bg-slate-800 text-white"
                 disabled={product.stock <= 0}
                 onClick={handleBuyNow}
               >
@@ -262,23 +305,33 @@ export default function ProductDetailPage() {
                 href={waLink}
                 target="_blank"
                 rel="noreferrer"
-                className="h-11 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5"
+                className="h-9.5 sm:h-11 px-1.5 min-[375px]:px-2 sm:px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] min-[375px]:text-[11px] sm:text-sm font-semibold inline-flex items-center justify-center gap-1 min-[375px]:gap-1.5 whitespace-nowrap"
               >
-                <MessageCircle className="w-4 h-4" /> WhatsApp
+                <MessageCircle className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" /> Order On WhatsApp
               </a>
               <a
                 href="tel:+8801711000000"
-                className="h-11 px-4 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5"
+                className="h-9.5 sm:h-11 px-1.5 min-[375px]:px-2 sm:px-4 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-[10px] min-[375px]:text-[11px] sm:text-sm font-semibold inline-flex items-center justify-center gap-1 min-[375px]:gap-1.5 whitespace-nowrap"
               >
-                <Phone className="w-4 h-4" /> Call
+                <Phone className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" /> Call For Order
               </a>
             </div>
 
             {/* Meta Row */}
-            {product.brand && (
-              <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-slate-100 text-xs">
-                <span className="px-3 py-1 rounded-full bg-slate-100 text-slate-700 font-medium">
-                  Brand: {product.brand}
+            {(product.brand || product.sku) && (
+              <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 text-[11px] sm:text-xs">
+                {product.brand && (
+                  <span className="px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full bg-slate-100 text-slate-700 font-medium">
+                    Brand: {product.brand}
+                  </span>
+                )}
+                {product.sku && (
+                  <span className="sm:hidden px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 font-medium">
+                    SKU: {product.sku}
+                  </span>
+                )}
+                <span className="sm:hidden inline-flex items-center gap-1 text-amber-500 font-semibold ml-auto">
+                  <Star className="w-3.5 h-3.5 fill-amber-400" /> {avgRating} ({reviews.length})
                 </span>
               </div>
             )}

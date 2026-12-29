@@ -9,6 +9,13 @@ import { toNodeHandler } from "better-auth/node";
 import { connectDatabase, getDbInfo } from "./config/db.js";
 import { initBetterAuth } from "./config/auth.js";
 import { seedDatabaseIfEmpty } from "./seed.js";
+import {
+  authBruteForceLimiter,
+  blockScannerProbes,
+  globalApiLimiter,
+  publicWriteLimiter,
+  sanitizeInputs,
+} from "./middleware/security.js";
 
 import authRoutes from "./routes/authRoutes.js";
 import overviewRoutes from "./routes/overviewRoutes.js";
@@ -48,21 +55,29 @@ function buildAllowedOrigins() {
     .filter(Boolean);
   return new Set([
     ...envOrigins,
+    "https://easybazar7.vercel.app",
     "http://localhost:3000",
     "http://127.0.0.1:3000",
   ]);
 }
 
+const EASY_BAZAR_PREVIEW_RE = /^https:\/\/easybazar[a-z0-9-]*\.vercel\.app$/i;
+
 const app = express();
+app.disable("x-powered-by");
 app.set("trust proxy", 1);
 
+// 1. Block scanner probes & path traversal immediately
+app.use(blockScannerProbes);
+
+// 2. Strict CORS — only allow Easy Bazar storefront origins & local dev
 const allowedOrigins = buildAllowedOrigins();
 app.use(
   cors({
     origin(origin, callback) {
       if (!origin) return callback(null, true);
       const clean = origin.replace(/\/$/, "");
-      if (allowedOrigins.has(clean) || clean.endsWith(".vercel.app")) {
+      if (allowedOrigins.has(clean) || EASY_BAZAR_PREVIEW_RE.test(clean)) {
         return callback(null, true);
       }
       return callback(null, false);
@@ -73,11 +88,17 @@ app.use(
   })
 );
 
+// 3. Hardened HTTP Security Headers (HSTS, Clickjacking, Sniffing protection)
 app.use(
   helmet({
     crossOriginResourcePolicy: { policy: "cross-origin" },
+    hsts: { maxAge: 31536000, includeSubDomains: true, preload: true },
+    frameguard: { action: "deny" },
   })
 );
+
+// 4. Global API Rate Limiter (DDoS / Flood protection)
+app.use("/api", globalApiLimiter);
 
 if (!process.env.VERCEL) {
   app.use(morgan("dev"));
@@ -95,8 +116,8 @@ app.use(async (req, res, next) => {
   }
 });
 
-// Mount Better Auth handler BEFORE express.json()
-app.all("/api/auth/*splat", async (req, res, next) => {
+// Mount Better Auth handler BEFORE express.json() (protected by auth brute-force limiter)
+app.all("/api/auth/*splat", authBruteForceLimiter, async (req, res, next) => {
   try {
     const auth = await ensureInitialized();
     return toNodeHandler(auth)(req, res);
@@ -105,8 +126,21 @@ app.all("/api/auth/*splat", async (req, res, next) => {
   }
 });
 
-app.use(express.json({ limit: "10mb" }));
-app.use(express.urlencoded({ extended: true }));
+// Strict body size limits to prevent memory exhaustion attacks
+app.use(express.json({ limit: "2mb" }));
+app.use(express.urlencoded({ extended: true, limit: "1mb" }));
+
+// 5. NoSQL Injection ($-operator), Prototype Pollution, XSS & HPP Sanitizer
+app.use(sanitizeInputs);
+
+// 6. Targeted Brute-Force & Spam Rate Limiters on sensitive endpoints
+app.use("/api/admin-auth/login", authBruteForceLimiter);
+app.use("/api/store/auth/google", authBruteForceLimiter);
+app.use("/api/store/orders", publicWriteLimiter);
+app.use("/api/store/chat", publicWriteLimiter);
+app.use("/api/store/reviews", publicWriteLimiter);
+app.use("/api/store/coupons/validate", publicWriteLimiter);
+
 app.use("/uploads", express.static(path.resolve("uploads")));
 
 // Root & Health check
@@ -141,7 +175,11 @@ app.use("/api/system", systemRoutes);
 
 app.use((err, req, res, next) => {
   console.error("[Unhandled Error]", err);
-  res.status(500).json({ error: err.message || "Internal server error" });
+  const isProd = process.env.NODE_ENV === "production" || !!process.env.VERCEL;
+  const status = err.status || err.statusCode || 500;
+  res.status(status).json({
+    error: isProd && status >= 500 ? "Internal server error" : err.message || "Internal server error",
+  });
 });
 
 export default app;

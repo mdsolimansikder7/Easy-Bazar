@@ -67,6 +67,15 @@ const BLOCKED_AGENTS = [
 ];
 
 const BLOCKED_REFERER_PATTERNS = ["cloner", "httrack", "webcopier", "saveweb", "sitecopy"];
+const BLOCKED_PROBE_PATHS = [
+  "/.env",
+  "/.git",
+  "/wp-admin",
+  "/wp-login",
+  "/xmlrpc.php",
+  "/phpmyadmin",
+  "/etc/passwd",
+];
 
 function forbidden() {
   return new NextResponse(
@@ -88,6 +97,15 @@ export function middleware(req: NextRequest) {
   // Never block payment gateway return redirects
   if (pathname.startsWith("/payment/")) {
     return NextResponse.next();
+  }
+
+  // 0. Block vulnerability scanner probes & path traversal at the Edge
+  const pathLower = pathname.toLowerCase();
+  if (
+    pathLower.includes("..") ||
+    BLOCKED_PROBE_PATHS.some((p) => pathLower.startsWith(p) || pathLower.includes(p))
+  ) {
+    return forbidden();
   }
 
   const ua = (req.headers.get("user-agent") || "").trim();

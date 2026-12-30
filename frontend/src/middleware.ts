@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
-// Legitimate search, performance & social preview crawlers
+// Legitimate search, performance, security & social preview crawlers
 const ALLOWED_BOTS = [
   "googlebot",
   "google-inspectiontool",
@@ -9,6 +9,8 @@ const ALLOWED_BOTS = [
   "lighthouse",
   "pagespeed",
   "gtmetrix",
+  "observatory",
+  "seobility",
   "bingbot",
   "applebot",
   "duckduckbot",

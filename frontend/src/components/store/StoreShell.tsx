@@ -416,6 +416,7 @@ export function StoreShell({
         {/* Desktop Category Navigation Bar (Dynamic Brand Color, Gap, Font Size, Alignment) */}
         {!hideCategoryBar && (
         <nav
+          aria-label="Store categories"
           style={{ backgroundColor: headerColor }}
           className="hidden lg:block text-slate-200 border-t border-white/10"
         >
@@ -518,6 +519,45 @@ export function StoreShell({
                 </a>
               </div>
               <div>Email: {storeInfo.email || footer.email || "support@easybazar.com"}</div>
+            </div>
+            {/* Social Links & Sharing */}
+            <div className="flex flex-wrap items-center gap-2 pt-2">
+              <a
+                href={footer.facebook || "https://www.facebook.com/"}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Follow Easy Bazar on Facebook"
+                className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-slate-200 transition-colors"
+              >
+                Facebook
+              </a>
+              <a
+                href={footer.instagram || "https://www.instagram.com/"}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Follow Easy Bazar on Instagram"
+                className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-slate-200 transition-colors"
+              >
+                Instagram
+              </a>
+              <a
+                href={footer.youtube || "https://www.youtube.com/"}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Easy Bazar on YouTube"
+                className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-slate-200 transition-colors"
+              >
+                YouTube
+              </a>
+              <a
+                href={`https://wa.me/${(storeInfo.phone || "+8801711000000").replace(/[^0-9]/g, "")}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Share or Order on WhatsApp"
+                className="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-[11px] font-semibold text-emerald-300 transition-colors"
+              >
+                WhatsApp
+              </a>
             </div>
           </div>
 
@@ -1165,6 +1205,7 @@ export function StoreShell({
       {/* ==================== FIXED MOBILE BOTTOM NAV ==================== */}
       {!isDistractionFreeMobile && (
       <nav
+        aria-label="Mobile bottom navigation"
         style={{ backgroundColor: primaryColor }}
         className="lg:hidden fixed bottom-0 inset-x-0 min-h-14 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] text-white z-40 grid grid-cols-5 shadow-[0_-4px_16px_rgba(15,23,42,0.12)]"
       >

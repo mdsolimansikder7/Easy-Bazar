@@ -80,6 +80,8 @@ export function ProductCard({
             <img
               src={img}
               alt={product.name}
+              loading="lazy"
+              decoding="async"
               className="w-full h-full object-cover hover:scale-105 transition-transform duration-200"
             />
           ) : (
@@ -177,6 +179,8 @@ export function ProductCard({
           <img
             src={img}
             alt={product.name}
+            loading="lazy"
+            decoding="async"
             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
           />
         ) : (
